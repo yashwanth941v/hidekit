@@ -30,7 +30,7 @@ for arg in "$@"; do
 done
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-    print -u2 "error: mac-hide-tools only supports macOS."
+    print -u2 "error: HideKit only supports macOS."
     exit 1
 fi
 

@@ -69,8 +69,8 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
 3. Clone and install HideKit in Karabiner mode:
 
    ```sh
-   git clone https://github.com/yashwanth941v/mac-hide-tools.git
-   cd mac-hide-tools
+   git clone https://github.com/yashwanth941v/hidekit.git
+   cd hidekit
    ./install.sh --karabiner
    ```
 
@@ -81,7 +81,7 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
    Command+H and Option+Z rules at the top of
    `~/.config/karabiner/karabiner.json` without touching other rules. Existing
    config is backed up first to
-   `karabiner.json.bak-before-mac-hide-tools-<timestamp>`. It does not install a
+   `karabiner.json.bak-before-hidekit-<timestamp>`. It does not install a
    LoginAgent.
 
    Use `./install.sh --standalone` only when the user does not have and does not
@@ -93,8 +93,8 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
    repo. It restores the 10 custom rules (Finder Command+Q, Safari shortcuts,
    Hyper Key, Fn tap, backlight) and scripts, then invokes this repo's
    `install.sh --karabiner` to install HideKit.app and add its Command+H and
-   Option+Z rules (12 rules total). It clones mac-hide-tools from GitHub, or
-   uses `MAC_HIDE_TOOLS_DIR` when set to a local checkout:
+   Option+Z rules (12 rules total). It clones the hidekit repo from GitHub, or
+   uses `HIDEKIT_REPO_DIR` when set to a local checkout:
 
    ```sh
    cd ..
@@ -114,16 +114,16 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
 5. Verify automated installation state:
 
    ```sh
-   cd ../mac-hide-tools && ./verify.sh
+   cd ../hidekit && ./verify.sh
    cd ../karabiner-config && ./verify.sh   # only if installed in step 4
    ```
 
-   Both must exit 0. `mac-hide-tools/verify.sh` checks HideKit runs, legacy
+   Both must exit 0. `hidekit/verify.sh` checks HideKit runs, legacy
    HideAll is gone, and either the Karabiner rules invoke HideKit (Command+H
    directly, Option+Z via `open`) with no LoginAgent/process, or standalone
    LoginAgent state is valid.
    `karabiner-config/verify.sh` checks its 10 custom rules, Fn keys, and script
-   paths; HideKit's app and rules remain verified by `mac-hide-tools/verify.sh`.
+   paths; HideKit's app and rules remain verified by `hidekit/verify.sh`.
 
 6. Tell the user about the manual permission steps that scripts cannot approve:
 
@@ -181,8 +181,8 @@ Karabiner rules would both handle Option+Z.
   `./install.sh --karabiner`.
 - `verify.sh` fails on standalone LaunchAgent: re-run `./install.sh --standalone`
   and inspect `launchctl print gui/$(id -u)/com.yashwanth.hidekit`.
-- `error: could not clone ... mac-hide-tools` during karabiner-config install:
-  check network access, or set `MAC_HIDE_TOOLS_DIR` to a local mac-hide-tools
+- `error: could not clone ... hidekit` during karabiner-config install:
+  check network access, or set `HIDEKIT_REPO_DIR` to a local hidekit
   checkout, then re-run.
 - If shortcuts do not respond after verification passes, confirm
   Karabiner-Elements is running, has Input Monitoring permission, and restart it

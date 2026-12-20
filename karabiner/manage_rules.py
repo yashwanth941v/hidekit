@@ -166,11 +166,11 @@ def selected_profile(data: dict[str, Any]) -> dict[str, Any]:
 
 def backup_path(path: Path) -> Path:
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    candidate = path.with_name(f"{path.name}.bak-before-mac-hide-tools-{stamp}")
+    candidate = path.with_name(f"{path.name}.bak-before-hidekit-{stamp}")
     counter = 1
     while candidate.exists():
         candidate = path.with_name(
-            f"{path.name}.bak-before-mac-hide-tools-{stamp}-{counter}"
+            f"{path.name}.bak-before-hidekit-{stamp}-{counter}"
         )
         counter += 1
     return candidate

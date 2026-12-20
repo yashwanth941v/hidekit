@@ -1,4 +1,4 @@
-# mac-hide-tools (HideKit)
+# HideKit
 
 One tiny native macOS app bundle that fixes two window-hiding annoyances:
 
@@ -32,8 +32,8 @@ instructions, including the full from-scratch setup runbook, are in
 [`AGENTS.md`](AGENTS.md). The non-interactive path for this repo is:
 
 ```sh
-git clone https://github.com/yashwanth941v/mac-hide-tools.git
-cd mac-hide-tools
+git clone https://github.com/yashwanth941v/hidekit.git
+cd hidekit
 ./install.sh --karabiner
 ./verify.sh
 ```
@@ -44,11 +44,11 @@ still need a human click the first time.
 ### Full setup with the custom Karabiner config
 
 ```sh
-git clone https://github.com/yashwanth941v/mac-hide-tools.git
-mac-hide-tools/install.sh --karabiner
+git clone https://github.com/yashwanth941v/hidekit.git
+hidekit/install.sh --karabiner
 git clone https://github.com/yashwanth941v/karabiner-config.git
 karabiner-config/install.sh
-mac-hide-tools/verify.sh
+hidekit/verify.sh
 karabiner-config/verify.sh
 ```
 
@@ -56,7 +56,7 @@ Install Karabiner-Elements first (`brew install --cask karabiner-elements`).
 This repo owns HideKit.app and its Command+H / Option+Z rules; the
 `karabiner-config/install.sh` step calls this repo's `install.sh --karabiner`
 automatically after installing its own 10 rules, so running the
-`mac-hide-tools` install step first is optional. The result is 12 Karabiner
+`hidekit/install.sh --karabiner` step first is optional. The result is 12 Karabiner
 rules (Command+H, Option+Z, Finder Command+Q, Safari shortcuts, Hyper Key, Fn
 tap, backlight) and no background HideKit process.
 
@@ -70,8 +70,8 @@ tap, backlight) and no background HideKit process.
 ## Install
 
 ```sh
-git clone https://github.com/yashwanth941v/mac-hide-tools.git
-cd mac-hide-tools
+git clone https://github.com/yashwanth941v/hidekit.git
+cd hidekit
 ./install.sh
 ./verify.sh
 ```
@@ -89,7 +89,7 @@ mode automatically unless you pass one:
 In every mode the installer stops and removes the legacy `HideAll.app`,
 `com.yashwanth.hideall` LaunchAgent, and `~/.config/karabiner/bin/hide-front`
 helper. Karabiner edits are backed up first to
-`karabiner.json.bak-before-mac-hide-tools-<timestamp>`. Re-running replaces
+`karabiner.json.bak-before-hidekit-<timestamp>`. Re-running replaces
 HideKit's two rules instead of duplicating them and leaves all other rules alone.
 
 ### First-run permissions
