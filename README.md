@@ -4,7 +4,7 @@ One tiny native macOS app bundle that fixes two window-hiding annoyances:
 
 | Shortcut | Action |
 | --- | --- |
-| **Command + H** | Hides the app you are in, even if it is the only app open. When you hide the only open app, the desktop is left showing. In Finder: hides Finder normally if another app is open; if Finder is the only app left, closes all Finder windows instead. |
+| **Command + H** | Hides the app you are in, even if it is the only app open. If Finder has windows open, they are revealed once the app hides; press Command+H again in Finder (or Option+Z) to close them. In Finder: hides Finder normally if another app is open; if Finder is the only app left, closes all Finder windows instead. |
 | **Option + Z** | Closes all Finder windows, brings Finder forward, and hides every other app. |
 
 HideKit is not a menu bar app. In the recommended Karabiner-Elements setup it
@@ -78,9 +78,11 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
    **HideKit** may control **Finder**; click **OK**. If no prompt appears but
    Finder windows do not close, enable Finder under System Settings > Privacy &
    Security > Automation for HideKit.
-3. Press **Command+H** to test. It hides the app you are looking at. In Finder,
-   it hides Finder normally if another app is visible; if Finder is the only
-   app left, it closes all Finder windows instead.
+3. Press **Command+H** to test. It hides the app you are looking at. If Finder
+   has windows open, they are revealed once the app hides; press **Command+H**
+   again while Finder is frontmost (or press **Option+Z**) to close them. In
+   Finder, it hides Finder normally if another app is visible; if Finder is the
+   only app left, it closes all Finder windows instead.
 
 ## How it works
 
