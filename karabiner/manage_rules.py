@@ -4,16 +4,19 @@
 The edit is idempotent: re-running install replaces the existing HideKit rules
 instead of adding duplicates, and every other rule is left untouched.
 
-Command+H runs `HideKit hide-front` directly for every app. HideKit handles
+Command+H runs `HideKit hide-front` directly for regular apps. HideKit handles
 Finder internally: it hides Finder when another visible app exists, and when
 Finder is the last visible app it launches `HideKit hide-all` via LaunchServices
-to close all Finder windows.
+to close all Finder windows. Non-regular apps such as launchers and menu bar
+utilities are excluded from the rule so Command+H reaches them instead of being
+swallowed.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -27,6 +30,19 @@ CMD_H_DESCRIPTION = (
 )
 OPTION_Z_DESCRIPTION = "Option + Z: close Finder windows and hide all other apps"
 RULE_DESCRIPTIONS = (CMD_H_DESCRIPTION, OPTION_Z_DESCRIPTION)
+
+# Common frontmost apps that are not regular apps (launchers and system/menu
+# bar UI). Command+H is passed through to them instead of being swallowed.
+NON_REGULAR_BUNDLE_IDS = (
+    "com.raycast.macos",
+    "com.runningwithcrayons.Alfred",
+    "com.apple.Spotlight",
+    "com.apple.launchpad.launcher",
+    "com.apple.dock",
+    "com.apple.controlcenter",
+    "com.apple.notificationcenterui",
+    "com.apple.systemuiserver",
+)
 
 
 def default_config_path() -> Path:
@@ -73,11 +89,24 @@ def command_h_from() -> dict[str, Any]:
     }
 
 
+def command_h_conditions() -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "frontmost_application_unless",
+            "bundle_identifiers": [
+                "^" + re.escape(bundle_id) + "$"
+                for bundle_id in NON_REGULAR_BUNDLE_IDS
+            ],
+        }
+    ]
+
+
 def make_cmd_h_rule(binary: Path) -> dict[str, Any]:
     return {
         "description": CMD_H_DESCRIPTION,
         "manipulators": [
             {
+                "conditions": command_h_conditions(),
                 "from": command_h_from(),
                 "to": [
                     {

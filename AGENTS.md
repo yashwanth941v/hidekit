@@ -11,7 +11,9 @@ Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts
   handles Finder internally: when Finder is frontmost and another visible app
   exists, it hides Finder normally. Only when Finder is the last visible app
   (macOS refuses to hide it then) does it launch `HideKit hide-all` through
-  LaunchServices to close all Finder windows like Finder Command+Q.
+  LaunchServices to close all Finder windows like Finder Command+Q. Non-regular
+  apps (launchers and menu bar utilities) are skipped by HideKit and excluded
+  from the Karabiner rule so Command+H reaches them.
 - **Option+Z** closes Finder windows, brings Finder forward, and hides all other
   apps via a Karabiner-Elements rule that launches `HideKit hide-all` through
   LaunchServices (`/usr/bin/open -g -n -a /Applications/HideKit.app --args

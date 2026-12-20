@@ -161,14 +161,22 @@ commands = [
 ]
 if commands != [expected_hide]:
     raise SystemExit("Command+H rule does not run HideKit hide-front directly")
+conditions = manipulators[0].get("conditions") or []
+if not any(
+    isinstance(condition, dict)
+    and condition.get("type") == "frontmost_application_unless"
+    and condition.get("bundle_identifiers")
+    for condition in conditions
+):
+    raise SystemExit("Command+H rule is missing the launcher exclusion condition")
 PY
             then
                 mode=karabiner
                 ok "Karabiner rules loaded and point at HideKit (Command+H, Option+Z)"
-                ok "Command+H runs HideKit hide-front directly; Finder behavior is handled inside HideKit"
+                ok "Command+H runs HideKit hide-front directly and skips launcher/accessory apps"
             else
                 mode=broken
-                bad "Command+H rule is not a single direct HideKit hide-front command"
+                bad "Command+H rule is not a direct HideKit hide-front command with launcher exclusions"
             fi
         elif [[ "$cmd_h" == no && "$option_z" == no ]]; then
             mode=standalone

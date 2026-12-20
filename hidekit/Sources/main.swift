@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.3"
+private let hideKitVersion = "2.1.4"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -23,6 +23,14 @@ private enum HideActions {
     static func hideFront() {
         let workspace = NSWorkspace.shared
         guard let front = workspace.frontmostApplication else { return }
+
+        // Launchers and menu bar apps (Raycast, Alfred, etc.) are not regular
+        // apps and cannot be hidden like one. Do nothing rather than touching
+        // Finder state; Karabiner leaves Command+H alone for common launchers.
+        guard front.activationPolicy == .regular else {
+            debugLog("frontmost app is not regular: \(front.bundleIdentifier ?? "unknown")")
+            return
+        }
 
         func isVisibleRegular(_ app: NSRunningApplication) -> Bool {
             app.activationPolicy == .regular && !app.isHidden

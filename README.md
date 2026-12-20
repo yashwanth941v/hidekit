@@ -91,6 +91,10 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
 
 - `hide-front` (one-shot):
   - Finds the frontmost app with `NSWorkspace`.
+  - Exits immediately if it is not a regular app (for example Raycast, Alfred,
+    or another launcher/menu bar utility). The Karabiner rule also excludes
+    common launcher bundle IDs so Command+H reaches them instead of being
+    swallowed.
   - If Finder is visible (or not running), calls `NSRunningApplication.hide` on
     the front app.
   - If Finder is hidden and the front app is the only visible regular app, it
