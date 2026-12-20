@@ -11,6 +11,27 @@ No AppleScript hotkey daemon, no Electron, no background helper for Command+H.
 Karabiner-Elements invokes a ~50 KB helper that exits immediately after hiding.
 Option+Z is handled by a tiny AppKit accessory app with a login LaunchAgent.
 
+Looking for the full custom keyboard setup (Hyper Key, Fn tap Caps Lock, Safari
+shortcuts, keyboard backlight, and more)? See the companion
+[karabiner-config](https://github.com/yashwanth941v/karabiner-config) repo.
+
+## For AI agents
+
+Point your agent at this repo and tell it to install it. Machine-readable
+instructions are in [`AGENTS.md`](AGENTS.md). The non-interactive path is:
+
+```sh
+git clone https://github.com/yashwanth941v/mac-hide-tools.git
+cd mac-hide-tools
+./install.sh
+./verify.sh
+```
+
+`./verify.sh` exits 0 when the automated checks pass. Two permissions need a
+human in System Settings: Karabiner-Elements Input Monitoring/driver approval,
+and HideAll Finder Automation (approve the prompt on the first Option+Z press
+with a Finder window open).
+
 ## Requirements
 
 - macOS 14 or newer (tested on macOS 27.3)
@@ -81,6 +102,16 @@ pressed:
 - calls `NSApp.hideOtherApplications(nil)`.
 
 The app has no Dock icon or menu bar item and runs from a per-user LaunchAgent.
+
+## Verify
+
+```sh
+./verify.sh
+```
+
+Exit code 0 means the helper, Karabiner rule, app bundle, LaunchAgent, and
+HideAll process are all in place. The two macOS permission prompts still require
+a human click the first time.
 
 ## Uninstall
 
