@@ -2,13 +2,13 @@
 set -euo pipefail
 cd "${0:A:h}"
 
-APP=build/HideAll.app
+APP=build/HideKit.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp Info.plist "$APP/Contents/Info.plist"
 swiftc -O -swift-version 5 \
     -framework AppKit -framework Carbon \
-    -o "$APP/Contents/MacOS/HideAll" \
+    -o "$APP/Contents/MacOS/HideKit" \
     Sources/main.swift
 
 # Use a stable Apple Development identity when available so macOS keeps
@@ -26,7 +26,7 @@ echo "Built $APP"
 if [[ "${1:-}" == "--install" ]]; then
     DEST="${2:-/Applications}"
     mkdir -p "$DEST"
-    rm -rf "$DEST/HideAll.app"
+    rm -rf "$DEST/HideKit.app"
     cp -R "$APP" "$DEST/"
-    echo "Installed $DEST/HideAll.app"
+    echo "Installed $DEST/HideKit.app"
 fi

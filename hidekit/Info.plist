@@ -5,27 +5,27 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>HideAll</string>
+    <string>HideKit</string>
     <key>CFBundleExecutable</key>
-    <string>HideAll</string>
+    <string>HideKit</string>
     <key>CFBundleIdentifier</key>
-    <string>com.yashwanth.hideall</string>
+    <string>com.yashwanth.hidekit</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>HideAll</string>
+    <string>HideKit</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>2.0.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>HideAll closes open Finder windows so it can leave you with a clear desktop.</string>
+    <string>HideKit closes open Finder windows so Option+Z can leave you with a clear desktop.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

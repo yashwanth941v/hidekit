@@ -3,10 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.yashwanth.hideall</string>
+    <string>com.yashwanth.hidekit</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Applications/HideAll.app/Contents/MacOS/HideAll</string>
+        <string>/Applications/HideKit.app/Contents/MacOS/HideKit</string>
+        <string>daemon</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

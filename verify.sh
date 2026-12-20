@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Verifies that mac-hide-tools is installed on this Mac.
+# Verifies that HideKit is installed on this Mac.
 # Exit code 0 means all automated checks passed.
 set -u
 
@@ -14,95 +14,202 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     exit 1
 fi
 
-HELPER="$HOME/.config/karabiner/bin/hide-front"
-if [[ -x "$HELPER" ]]; then
-    ok "helper executable: $HELPER"
+APP_PATH=""
+if [[ -n "${HIDEKIT_APP_DIR:-}" ]]; then
+    APP_PATH="${HIDEKIT_APP_DIR:A}/HideKit.app"
 else
-    bad "helper missing or not executable: $HELPER"
+    for candidate in "/Applications/HideKit.app" "$HOME/Applications/HideKit.app"; do
+        if [[ -d "$candidate" ]]; then
+            APP_PATH="$candidate"
+            break
+        fi
+    done
+fi
+BIN="$APP_PATH/Contents/MacOS/HideKit"
+
+if [[ -n "$APP_PATH" && -d "$APP_PATH" ]]; then
+    ok "HideKit app installed: $APP_PATH"
+else
+    bad "HideKit.app not found in /Applications or ~/Applications"
 fi
 
-KARABINER_JSON="$HOME/.config/karabiner/karabiner.json"
-if [[ -f "$KARABINER_JSON" ]]; then
-    if python3 - "$KARABINER_JSON" "$HELPER" <<'PY'
+if [[ -x "$BIN" ]]; then
+    ok "HideKit executable: $BIN"
+    if version="$("$BIN" --version 2>/dev/null)"; then
+        ok "HideKit responds ($version)"
+    else
+        bad "HideKit executable does not respond to --version"
+    fi
+else
+    bad "HideKit executable missing or not executable: $BIN"
+fi
+
+CONFIG="$HOME/.config/karabiner/karabiner.json"
+cmd_h=no
+option_z=no
+if [[ -f "$CONFIG" ]]; then
+    result="$(python3 - "$CONFIG" "$BIN" <<'PY'
 import json
 import shlex
 import sys
 from pathlib import Path
 
 config_path = Path(sys.argv[1])
-expected_helper = Path(sys.argv[2]).expanduser()
+binary = Path(sys.argv[2]).expanduser()
+app_path = str(binary.parent.parent.parent)
 data = json.loads(config_path.read_text(encoding="utf-8"))
 profiles = data.get("profiles")
 if not isinstance(profiles, list) or not profiles:
     raise SystemExit("no Karabiner profiles found")
 
-description = "Command + H: hide the frontmost app, including the last visible app"
-found = False
+description_map = {
+    "Command + H: hide the frontmost app, including the last visible app": "hide-front",
+    "Option + Z: close Finder windows and hide all other apps": "hide-all",
+}
+found = {value: False for value in description_map.values()}
+
 for profile in profiles:
     if not isinstance(profile, dict) or profile.get("selected") is not True:
         continue
     rules = profile.get("complex_modifications", {}).get("rules", [])
+    if not isinstance(rules, list):
+        continue
     for rule in rules:
-        if not isinstance(rule, dict) or rule.get("description") != description:
+        if not isinstance(rule, dict):
+            continue
+        expected_arg = description_map.get(rule.get("description"))
+        if expected_arg is None:
             continue
         for manipulator in rule.get("manipulators", []):
-            events = (manipulator.get("to") or []) + (manipulator.get("to_if_alone") or []) + (manipulator.get("to_if_held_down") or [])
+            if not isinstance(manipulator, dict):
+                continue
+            events = []
+            for key in ("to", "to_if_alone", "to_if_held_down"):
+                events.extend(manipulator.get(key) or [])
             for event in events:
                 command = event.get("shell_command") if isinstance(event, dict) else None
-                if not command:
+                if not isinstance(command, str):
                     continue
-                parts = shlex.split(command)
-                if parts and Path(parts[0]).expanduser() == expected_helper:
-                    found = True
-    if not found:
-        raise SystemExit("selected profile does not contain the Command+H HideFront rule")
+                try:
+                    parts = shlex.split(command)
+                except ValueError:
+                    continue
+                paths = [str(Path(part).expanduser()) for part in parts]
+                if expected_arg == "hide-front":
+                    matched = paths == [str(binary), "hide-front"]
+                else:
+                    matched = paths == [
+                        "/usr/bin/open",
+                        "-g",
+                        "-n",
+                        "-a",
+                        app_path,
+                        "--args",
+                        "hide-all",
+                    ]
+                if matched:
+                    found[expected_arg] = True
     break
 else:
     raise SystemExit("no selected Karabiner profile found")
 
-if not found:
-    raise SystemExit("Command+H rule does not invoke the expected helper")
+print(f"hide-front={'yes' if found['hide-front'] else 'no'}")
+print(f"hide-all={'yes' if found['hide-all'] else 'no'}")
 PY
-    then
-        ok "Karabiner rule loaded and points at the helper"
+)"
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        bad "Karabiner config check failed: $CONFIG"
     else
-        bad "Karabiner rule missing or points somewhere else in $KARABINER_JSON"
+        while IFS='=' read -r key value; do
+            case "$key" in
+                hide-front) cmd_h="$value" ;;
+                hide-all) option_z="$value" ;;
+            esac
+        done <<< "$result"
+        if [[ "$cmd_h" == yes && "$option_z" == yes ]]; then
+            mode=karabiner
+            ok "Karabiner rules loaded and point at HideKit (Command+H, Option+Z)"
+        elif [[ "$cmd_h" == no && "$option_z" == no ]]; then
+            mode=standalone
+            ok "No HideKit Karabiner rules (standalone mode)"
+        else
+            mode=broken
+            bad "only one HideKit Karabiner rule is present (Command+H=$cmd_h, Option+Z=$option_z)"
+        fi
     fi
 else
-    bad "Karabiner config missing: $KARABINER_JSON"
+    mode=standalone
 fi
 
-APP="/Applications/HideAll.app"
-[[ -d "$APP" ]] || APP="$HOME/Applications/HideAll.app"
-if [[ -d "$APP" ]]; then
-    ok "HideAll app installed: $APP"
+OLD_PLIST="$HOME/Library/LaunchAgents/com.yashwanth.hideall.plist"
+NEW_PLIST="$HOME/Library/LaunchAgents/com.yashwanth.hidekit.plist"
+
+if [[ -f "$OLD_PLIST" ]]; then
+    bad "legacy HideAll LaunchAgent still present: $OLD_PLIST"
 else
-    bad "HideAll.app not found in /Applications or ~/Applications"
+    ok "legacy HideAll LaunchAgent removed"
 fi
-
-PLIST="$HOME/Library/LaunchAgents/com.yashwanth.hideall.plist"
-if [[ -f "$PLIST" ]]; then
-    ok "HideAll LaunchAgent file present"
-else
-    bad "HideAll LaunchAgent missing: $PLIST"
-fi
-
 if launchctl print "gui/$(id -u)/com.yashwanth.hideall" >/dev/null 2>&1; then
-    ok "HideAll LaunchAgent loaded"
+    bad "legacy HideAll LaunchAgent is still loaded"
 else
-    bad "HideAll LaunchAgent is not loaded in gui/$(id -u)"
+    ok "legacy HideAll LaunchAgent not loaded"
+fi
+if pgrep -x HideAll >/dev/null 2>&1; then
+    bad "legacy HideAll process is still running"
+else
+    ok "legacy HideAll process not running"
+fi
+LEGACY_APP_FOUND=0
+if [[ -n "${HIDEKIT_APP_DIR:-}" ]]; then
+    [[ -d "${HIDEKIT_APP_DIR:A}/HideAll.app" ]] && LEGACY_APP_FOUND=1
+else
+    [[ -d "/Applications/HideAll.app" || -d "$HOME/Applications/HideAll.app" ]] && LEGACY_APP_FOUND=1
+fi
+if [[ "$LEGACY_APP_FOUND" -eq 1 ]]; then
+    bad "legacy HideAll.app is still installed"
+else
+    ok "legacy HideAll.app removed"
 fi
 
-if pgrep -x HideAll >/dev/null 2>&1; then
-    ok "HideAll process is running"
-else
-    bad "HideAll process is not running"
+if [[ "${mode:-}" == karabiner ]]; then
+    if [[ -f "$NEW_PLIST" ]]; then
+        bad "HideKit standalone LaunchAgent present in Karabiner mode: $NEW_PLIST"
+    else
+        ok "no HideKit LoginAgent (Karabiner mode uses no background process)"
+    fi
+    if launchctl print "gui/$(id -u)/com.yashwanth.hidekit" >/dev/null 2>&1; then
+        bad "HideKit standalone agent is loaded in Karabiner mode (would double-fire Option+Z)"
+    else
+        ok "HideKit standalone agent not loaded"
+    fi
+    if pgrep -x HideKit >/dev/null 2>&1; then
+        bad "HideKit daemon is running in Karabiner mode"
+    else
+        ok "no HideKit daemon process running"
+    fi
+elif [[ "${mode:-}" == standalone ]]; then
+    if [[ -f "$NEW_PLIST" ]]; then
+        ok "HideKit standalone LaunchAgent file present"
+    else
+        bad "HideKit standalone LaunchAgent missing: $NEW_PLIST"
+    fi
+    if launchctl print "gui/$(id -u)/com.yashwanth.hidekit" >/dev/null 2>&1; then
+        ok "HideKit standalone LaunchAgent loaded"
+    else
+        bad "HideKit standalone LaunchAgent is not loaded"
+    fi
+    if pgrep -x HideKit >/dev/null 2>&1; then
+        ok "HideKit daemon process is running"
+    else
+        bad "HideKit daemon process is not running"
+    fi
 fi
 
 print ""
 print "Manual permission checks (macOS does not expose these to scripts):"
 print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
-print "  - Option+Z with a Finder window open must have HideAll Finder Automation approved."
+print "  - Option+Z needs Finder Automation approved for HideKit."
 
 if [[ "$fail" -ne 0 ]]; then
     print -u2 ""

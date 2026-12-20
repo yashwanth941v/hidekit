@@ -1,32 +1,44 @@
 # AGENTS.md
 
-Instructions for AI agents asked to install this repo on a Mac.
+Instructions for AI agents asked to install this repo on a Mac, including the
+full from-scratch setup with the companion `karabiner-config` repo.
 
 ## Goal
 
-Install two native macOS shortcuts from this repository:
+Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts:
 
 - **Command+H** hides the frontmost app, including the last visible app, using
-  Karabiner-Elements and the `hide-front` helper.
+  Karabiner-Elements to run `HideKit hide-front` as a one-shot command.
 - **Option+Z** closes Finder windows, brings Finder forward, and hides all other
-  apps using the `HideAll` login agent.
+  apps via a Karabiner-Elements rule that launches `HideKit hide-all` through
+  LaunchServices (`/usr/bin/open -g -n -a /Applications/HideKit.app --args
+  hide-all`) as a one-shot command. LaunchServices launch is what makes macOS
+  attribute Finder Automation to HideKit itself, so Karabiner's background
+  helper does not need Finder Automation permission.
+- In Karabiner mode **no HideKit process stays running**: no Dock icon, no menu
+  bar item, no LoginAgent. Karabiner launches the helper per keypress.
+- For Macs without Karabiner, `--standalone` installs the same app as an
+  invisible accessory (`LSUIElement`) LoginAgent that listens for Option+Z. It
+  still has no Dock or menu bar icon. Command+H requires Karabiner.
 
 ## Supported environment
 
 - macOS 14 or newer. This repo does not support Windows or Linux.
-- Xcode Command Line Tools (`clang`, `swiftc`, `python3`).
-- Karabiner-Elements for Command+H.
+- Xcode Command Line Tools (`swiftc`, `python3`, `codesign`; plus `clang` and
+  `git` if installing the full `karabiner-config` setup).
+- Karabiner-Elements for Command+H and for the recommended no-process setup.
 
 ## Agent install procedure
 
-Run these steps in order from a shell on the target Mac.
+Run these steps in order from a shell on the target Mac. This is the full setup
+runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
 
 1. Confirm macOS and build tools:
 
    ```sh
    uname -s
    xcode-select -p
-   command -v clang swiftc python3
+   command -v swiftc python3 codesign
    ```
 
    If `xcode-select -p` fails, ask the user to run
@@ -50,68 +62,126 @@ Run these steps in order from a shell on the target Mac.
    install Karabiner-Elements from https://karabiner-elements.pqrs.org and
    approve its prompts, or use any available package manager.
 
-3. Clone and install:
+3. Clone and install HideKit in Karabiner mode:
 
    ```sh
    git clone https://github.com/yashwanth941v/mac-hide-tools.git
    cd mac-hide-tools
+   ./install.sh --karabiner
+   ```
+
+   `install.sh` is non-interactive, idempotent, and safe to re-run. It builds
+   `HideKit.app`, installs it to `/Applications` (or `~/Applications` if
+   `/Applications` is not writable), stops and removes legacy `HideAll.app`,
+   `com.yashwanth.hideall`, and `~/.config/karabiner/bin/hide-front`, then adds
+   Command+H and Option+Z rules at the top of
+   `~/.config/karabiner/karabiner.json` without touching other rules. Existing
+   config is backed up first to
+   `karabiner.json.bak-before-mac-hide-tools-<timestamp>`. It does not install a
+   LoginAgent.
+
+   Use `./install.sh --standalone` only when the user does not have and does not
+   want Karabiner-Elements (Option+Z only, invisible LoginAgent). Do not use
+   standalone together with Karabiner rules: that would double-fire Option+Z.
+
+4. Optional but recommended for the full custom keyboard setup: install the
+   companion [karabiner-config](https://github.com/yashwanth941v/karabiner-config)
+   repo. It restores all 12 rules (Command+H, Option+Z, Finder Command+Q, Safari
+   shortcuts, Hyper Key, Fn tap, backlight) and scripts:
+
+   ```sh
+   cd ..
+   git clone https://github.com/yashwanth941v/karabiner-config.git
+   cd karabiner-config
    ./install.sh
    ```
 
-   `install.sh` is non-interactive, idempotent, and safe to re-run. It backs up
-   `~/.config/karabiner/karabiner.json` before editing it and only replaces its
-   own Command+H rule; all other rules are preserved. It installs `HideAll.app`
-   to `/Applications` (or `~/Applications` if `/Applications` is not writable)
-   and installs the LaunchAgent
-   `~/Library/LaunchAgents/com.yashwanth.hideall.plist`.
+   Important: `karabiner-config/install.sh` **replaces**
+   `~/.config/karabiner/karabiner.json` after backing it up to
+   `karabiner.json.bak-before-karabiner-config-<timestamp>`. Tell the user if
+   the machine has existing personal rules not from this setup. If HideKit is
+   missing, that installer clones mac-hide-tools and runs
+   `install.sh --app-only` automatically; it also removes any standalone HideKit
+   or HideAll LoginAgent so Option+Z is handled only by Karabiner.
 
-4. Verify automated installation state:
+5. Verify automated installation state:
 
    ```sh
-   ./verify.sh
+   cd ../mac-hide-tools && ./verify.sh
+   cd ../karabiner-config && ./verify.sh   # only if installed in step 4
    ```
 
-   It must exit 0. It checks the helper, Karabiner rule, app bundle, LaunchAgent,
-   and running HideAll process.
+   Both must exit 0. `mac-hide-tools/verify.sh` checks HideKit runs, legacy
+   HideAll is gone, and either the Karabiner rules invoke HideKit (Command+H
+   directly, Option+Z via `open`) with no LoginAgent/process, or standalone
+   LoginAgent state is valid.
+   `karabiner-config/verify.sh` checks all 12 rules, Fn keys, script paths, and
+   HideKit executable.
 
-5. Tell the user about the two manual permission steps that scripts cannot
-   approve:
+6. Tell the user about the manual permission steps that scripts cannot approve:
 
    - Open Karabiner-Elements and approve Input Monitoring and its driver
      extension prompts if this is a fresh install.
-   - With a Finder window open, press **Option+Z** and click **OK** when macOS
-     asks whether HideAll may control Finder. If the prompt was dismissed,
-     enable it in System Settings > Privacy & Security > Automation.
+   - With a Finder window open, press **Option+Z** and approve the macOS
+     Automation prompt for **Finder** (it should name **HideKit**). If no prompt
+     appears and Finder windows do not close, enable Finder for HideKit in
+     System Settings > Privacy & Security > Automation.
+   - Allow `karabiner_console_user_server` to control **System Events** when
+     macOS prompts (required by the Finder Command+Q rule in karabiner-config).
+     If dismissed, enable it in System Settings > Privacy & Security >
+     Automation.
 
-6. Optional smoke test: press **Command+H** with any app frontmost. The frontmost
-   app should hide; if it was the last visible app, Finder becomes visible and
-   frontmost.
+7. Smoke tests:
+
+   - **Command+H** with any app frontmost hides it. If it was the last visible
+     app, Finder becomes visible and frontmost.
+   - **Option+Z** with a Finder window open closes Finder windows, shows Finder,
+     and hides other apps.
+   - If karabiner-config was installed: Finder Command+Q closes Finder windows,
+     Caps Lock + H/J/K/L sends arrows, and Option+F1/F2 changes keyboard
+     backlight.
+
+## Switching modes
+
+```sh
+./install.sh --karabiner   # remove LoginAgent, switch Option+Z to Karabiner
+./install.sh --standalone  # stop Karabiner HideKit rules, load Option+Z LoginAgent
+```
+
+Never leave both active: verify scripts fail if HideKit standalone mode and
+Karabiner rules would both handle Option+Z.
 
 ## Useful commands
 
-- Show the Karabiner rule:
-  `python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.config/karabiner/karabiner.json"))); print(d["profiles"][0]["complex_modifications"]["rules"][0])'`
-- Check the HideAll agent:
-  `launchctl print gui/$(id -u)/com.yashwanth.hideall | head -20`
-- Uninstall:
-  `./uninstall.sh` (removes both tools and the Command+H rule, leaves Karabiner
-  backups next to `karabiner.json`).
+- HideKit version/help: `/Applications/HideKit.app/Contents/MacOS/HideKit --version`
+- Show HideKit rules:
+  `python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.config/karabiner/karabiner.json"))); [print(r.get("description")) for r in d["profiles"][0]["complex_modifications"]["rules"][:2]]'`
+- Check standalone LoginAgent (if used):
+  `launchctl print gui/$(id -u)/com.yashwanth.hidekit | head -20`
+- Uninstall HideKit and its Karabiner rules:
+  `./uninstall.sh` (leaves timestamped Karabiner backups next to `karabiner.json`).
 
 ## Failure handling
 
-- `error: clang/swiftc/python3 not found`: Xcode Command Line Tools are missing.
+- `error: swiftc/python3/codesign not found`: install Xcode Command Line Tools.
 - `error: ... karabiner.json is not valid JSON`: do not overwrite the user's
   config; ask them to fix or inspect it first.
-- `verify.sh` fails on LaunchAgent: re-run `./install.sh`; if it still fails,
-  inspect `launchctl print gui/$(id -u)/com.yashwanth.hideall`.
-- If Command+H does not work after verification passes, confirm Karabiner-Elements
-  is running, has Input Monitoring permission, and has reloaded its config
-  (restart Karabiner-Elements once).
+- `verify.sh` fails with "only one HideKit Karabiner rule is present": re-run
+  `./install.sh --karabiner`.
+- `verify.sh` fails on standalone LaunchAgent: re-run `./install.sh --standalone`
+  and inspect `launchctl print gui/$(id -u)/com.yashwanth.hidekit`.
+- `error: could not clone ... mac-hide-tools` during karabiner-config install:
+  check network access, or install mac-hide-tools first, then re-run.
+- If shortcuts do not respond after verification passes, confirm
+  Karabiner-Elements is running, has Input Monitoring permission, and restart it
+  once to reload the config. If Option+Z hides apps but does not close Finder
+  windows, Finder Automation is not approved yet.
 
 ## Do not do
 
 - Do not delete or rewrite unrelated Karabiner rules, scripts, or backups.
-- Do not claim the Finder Automation permission is granted until the user has
-  approved the prompt or enabled it in System Settings.
+- Do not install the standalone LoginAgent together with HideKit Karabiner rules.
+- Do not claim the Finder Automation or System Events permissions are granted
+  until the user has approved the prompt or enabled them in System Settings.
 - Do not use `sudo` unless a package installer explicitly requires it and the
   user approves.

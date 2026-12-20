@@ -1,20 +1,30 @@
 #!/bin/zsh
-# Removes HideAll, its LaunchAgent, the HideFront helper, and its Karabiner rule.
+# Removes HideKit, any legacy HideAll leftovers, and HideKit's Karabiner rules.
 set -euo pipefail
 cd "${0:A:h}"
 
 UID_NUM="$(id -u)"
-AGENT_LABEL="com.yashwanth.hideall"
-AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
-
-print "==> Stopping and removing HideAll"
-launchctl bootout "gui/$UID_NUM/$AGENT_LABEL" >/dev/null 2>&1 || true
+for label in com.yashwanth.hideall com.yashwanth.hidekit; do
+    launchctl bootout "gui/$UID_NUM/$label" >/dev/null 2>&1 || true
+done
 pkill -x HideAll >/dev/null 2>&1 || true
-rm -f "$AGENT_PLIST"
-rm -rf "/Applications/HideAll.app" "$HOME/Applications/HideAll.app"
+pkill -x HideKit >/dev/null 2>&1 || true
+rm -f \
+    "$HOME/Library/LaunchAgents/com.yashwanth.hideall.plist" \
+    "$HOME/Library/LaunchAgents/com.yashwanth.hidekit.plist"
 
-print "==> Removing Command+H rule and helper"
-python3 karabiner/manage_rule.py uninstall
+print "==> Removing HideKit and legacy HideAll apps"
+if [[ -n "${HIDEKIT_APP_DIR:-}" ]]; then
+    APP_DIR="${HIDEKIT_APP_DIR:A}"
+    rm -rf "$APP_DIR/HideKit.app" "$APP_DIR/HideAll.app"
+else
+    rm -rf \
+        "/Applications/HideKit.app" "/Applications/HideAll.app" \
+        "$HOME/Applications/HideKit.app" "$HOME/Applications/HideAll.app"
+fi
+
+print "==> Removing HideKit Karabiner rules and legacy helper"
+python3 karabiner/manage_rules.py uninstall
 rm -f "$HOME/.config/karabiner/bin/hide-front"
 rmdir "$HOME/.config/karabiner/bin" 2>/dev/null || true
 

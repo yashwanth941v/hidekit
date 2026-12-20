@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Add or remove the HideFront Command+H rule in Karabiner-Elements' config.
+"""Add or remove HideKit's Karabiner-Elements rules (Command+H and Option+Z).
 
-The edit is idempotent: re-running install replaces the existing HideFront
-rule instead of adding a duplicate, and every other rule is left untouched.
+The edit is idempotent: re-running install replaces the existing HideKit rules
+instead of adding duplicates, and every other rule is left untouched.
 """
 
 from __future__ import annotations
@@ -17,9 +17,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-RULE_DESCRIPTION = (
+CMD_H_DESCRIPTION = (
     "Command + H: hide the frontmost app, including the last visible app"
 )
+OPTION_Z_DESCRIPTION = "Option + Z: close Finder windows and hide all other apps"
+RULE_DESCRIPTIONS = (CMD_H_DESCRIPTION, OPTION_Z_DESCRIPTION)
 
 
 def default_config_path() -> Path:
@@ -29,17 +31,37 @@ def default_config_path() -> Path:
     return Path.home() / ".config" / "karabiner" / "karabiner.json"
 
 
-def helper_path() -> Path:
-    override = os.environ.get("HIDE_FRONT_HELPER")
+def default_app_binary() -> Path:
+    override = os.environ.get("HIDEKIT_BIN")
     if override:
         return Path(override).expanduser()
-    return Path.home() / ".config" / "karabiner" / "bin" / "hide-front"
+
+    app_dir_override = os.environ.get("HIDEKIT_APP_DIR")
+    candidates: list[Path] = []
+    if app_dir_override:
+        candidates.append(Path(app_dir_override).expanduser() / "HideKit.app")
+    candidates.extend([
+        Path("/Applications/HideKit.app"),
+        Path.home() / "Applications" / "HideKit.app",
+    ])
+    for app in candidates:
+        binary = app / "Contents" / "MacOS" / "HideKit"
+        if binary.exists():
+            return binary
+
+    if os.access("/Applications", os.W_OK):
+        return Path("/Applications/HideKit.app/Contents/MacOS/HideKit")
+    return Path.home() / "Applications" / "HideKit.app/Contents/MacOS/HideKit"
 
 
-def make_rule() -> dict[str, Any]:
-    command = shlex.quote(str(helper_path()))
+def app_binary() -> Path:
+    return default_app_binary()
+
+
+def make_cmd_h_rule(binary: Path) -> dict[str, Any]:
+    command = f"{shlex.quote(str(binary))} hide-front"
     return {
-        "description": RULE_DESCRIPTION,
+        "description": CMD_H_DESCRIPTION,
         "manipulators": [
             {
                 "from": {
@@ -61,8 +83,45 @@ def make_rule() -> dict[str, Any]:
     }
 
 
+def app_bundle(binary: Path) -> Path:
+    parent = binary.parent
+    if parent.name == "MacOS" and parent.parent.name == "Contents":
+        return parent.parent.parent
+    raise SystemExit(
+        f"error: HideKit executable is not inside HideKit.app/Contents/MacOS: {binary}"
+    )
+
+
+def make_option_z_rule(binary: Path) -> dict[str, Any]:
+    # Launch through LaunchServices so macOS attributes Finder Automation to
+    # HideKit itself instead of karabiner_console_user_server.
+    app = app_bundle(binary)
+    command = f"/usr/bin/open -g -n -a {shlex.quote(str(app))} --args hide-all"
+    return {
+        "description": OPTION_Z_DESCRIPTION,
+        "manipulators": [
+            {
+                "from": {
+                    "key_code": "z",
+                    "modifiers": {
+                        "mandatory": ["option"],
+                        "optional": ["caps_lock"],
+                    },
+                },
+                "to": [
+                    {
+                        "repeat": False,
+                        "shell_command": command,
+                    }
+                ],
+                "type": "basic",
+            }
+        ],
+    }
+
+
 def is_our_rule(rule: Any) -> bool:
-    return isinstance(rule, dict) and rule.get("description") == RULE_DESCRIPTION
+    return isinstance(rule, dict) and rule.get("description") in RULE_DESCRIPTIONS
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -146,14 +205,17 @@ def install(path: Path) -> None:
         rules = []
         complex_modifications["rules"] = rules
 
+    binary = app_binary()
     rules[:] = [rule for rule in rules if not is_our_rule(rule)]
-    rules.insert(0, make_rule())
+    rules.insert(0, make_option_z_rule(binary))
+    rules.insert(0, make_cmd_h_rule(binary))
 
     backup = save_config(path, data)
     if backup is not None:
         print(f"Backed up Karabiner config to {backup}")
-    print(f"Installed Command+H rule in {path}")
-    print(f"Rule runs: {helper_path()}")
+    print(f"Installed HideKit Command+H and Option+Z rules in {path}")
+    print(f"Command+H runs: {binary} hide-front")
+    print(f"Option+Z runs: /usr/bin/open -g -n -a {app_bundle(binary)} --args hide-all")
 
 
 def uninstall(path: Path) -> None:
@@ -179,13 +241,13 @@ def uninstall(path: Path) -> None:
             removed += before - len(rules)
 
     if removed == 0:
-        print("No HideFront Command+H rule found; nothing to remove.")
+        print("No HideKit Karabiner rules found; nothing to remove.")
         return
 
     backup = save_config(path, data)
     if backup is not None:
         print(f"Backed up Karabiner config to {backup}")
-    print(f"Removed {removed} Command+H rule(s) from {path}")
+    print(f"Removed {removed} HideKit rule(s) from {path}")
 
 
 def main(argv: list[str]) -> int:
