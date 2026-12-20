@@ -3,6 +3,14 @@
 
 The edit is idempotent: re-running install replaces the existing HideKit rules
 instead of adding duplicates, and every other rule is left untouched.
+
+Command+H rule branches:
+- Finder is frontmost and another visible regular app exists: run
+  `HideKit hide-front` (normal hide behavior for Finder).
+- Finder is frontmost and is the last visible app: macOS will not hide Finder,
+  so close all Finder windows via System Events (Command+Option+W).
+- Any other app is frontmost: run `HideKit hide-front`, which handles Finder as
+  the fallback app when hiding the last visible app.
 """
 
 from __future__ import annotations
@@ -58,27 +66,72 @@ def app_binary() -> Path:
     return default_app_binary()
 
 
+def finder_cmd_h_command(binary: Path) -> str:
+    """Command+H while Finder is frontmost.
+
+    If another visible regular app exists, use normal Command+H behavior and
+    hide Finder. If Finder is the last visible app, macOS will not hide it, so
+    close all Finder windows like the Finder Command+Q rule instead.
+    """
+    return (
+        "if [ \"$(/usr/bin/osascript -e 'tell application \"System Events\" to "
+        "count (every application process whose background only is false and "
+        "visible is true and name is not \"Finder\")')\" -gt 0 ]; then "
+        f"{shlex.quote(str(binary))} hide-front; "
+        "else /usr/bin/osascript -e 'tell application \"System Events\" to "
+        "keystroke \"w\" using {command down, option down}'; fi"
+    )
+
+
+def command_h_from() -> dict[str, Any]:
+    return {
+        "key_code": "h",
+        "modifiers": {
+            "mandatory": ["command"],
+            "optional": ["caps_lock"],
+        },
+    }
+
+
 def make_cmd_h_rule(binary: Path) -> dict[str, Any]:
-    command = f"{shlex.quote(str(binary))} hide-front"
     return {
         "description": CMD_H_DESCRIPTION,
         "manipulators": [
+            # Finder cannot be hidden when it is the last visible app. Only in
+            # that case fall back to the Finder Command+Q behavior of closing
+            # all Finder windows. Otherwise hide Finder normally via HideKit.
             {
-                "from": {
-                    "key_code": "h",
-                    "modifiers": {
-                        "mandatory": ["command"],
-                        "optional": ["caps_lock"],
-                    },
-                },
+                "conditions": [
+                    {
+                        "bundle_identifiers": ["^com\\.apple\\.finder$"],
+                        "type": "frontmost_application_if",
+                    }
+                ],
+                "from": command_h_from(),
                 "to": [
                     {
                         "repeat": False,
-                        "shell_command": command,
+                        "shell_command": finder_cmd_h_command(binary),
                     }
                 ],
                 "type": "basic",
-            }
+            },
+            {
+                "conditions": [
+                    {
+                        "bundle_identifiers": ["^com\\.apple\\.finder$"],
+                        "type": "frontmost_application_unless",
+                    }
+                ],
+                "from": command_h_from(),
+                "to": [
+                    {
+                        "repeat": False,
+                        "shell_command": f"{shlex.quote(str(binary))} hide-front",
+                    }
+                ],
+                "type": "basic",
+            },
         ],
     }
 
@@ -214,7 +267,10 @@ def install(path: Path) -> None:
     if backup is not None:
         print(f"Backed up Karabiner config to {backup}")
     print(f"Installed HideKit Command+H and Option+Z rules in {path}")
-    print(f"Command+H runs: {binary} hide-front")
+    print(
+        f"Command+H runs: {binary} hide-front "
+        "(for Finder: hides Finder if another app is visible, otherwise closes all Finder windows)"
+    )
     print(f"Option+Z runs: /usr/bin/open -g -n -a {app_bundle(binary)} --args hide-all")
 
 

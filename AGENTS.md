@@ -8,7 +8,10 @@ full from-scratch setup with the companion `karabiner-config` repo.
 Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts:
 
 - **Command+H** hides the frontmost app, including the last visible app, using
-  Karabiner-Elements to run `HideKit hide-front` as a one-shot command.
+  Karabiner-Elements to run `HideKit hide-front` as a one-shot command. When
+  Finder is frontmost and another visible app exists, it hides Finder normally.
+  Only when Finder is the last visible app (macOS refuses to hide it then) does
+  the rule fall back to Finder Command+Q behavior and close all Finder windows.
 - **Option+Z** closes Finder windows, brings Finder forward, and hides all other
   apps via a Karabiner-Elements rule that launches `HideKit hide-all` through
   LaunchServices (`/usr/bin/open -g -n -a /Applications/HideKit.app --args
@@ -127,14 +130,18 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      appears and Finder windows do not close, enable Finder for HideKit in
      System Settings > Privacy & Security > Automation.
    - Allow `karabiner_console_user_server` to control **System Events** when
-     macOS prompts (required by the Finder Command+Q rule in karabiner-config).
-     If dismissed, enable it in System Settings > Privacy & Security >
-     Automation.
+     macOS prompts (required by the Finder Command+Q and Finder Command+H rules
+     in karabiner-config). If dismissed, enable it in System Settings > Privacy
+     & Security > Automation.
 
 7. Smoke tests:
 
    - **Command+H** with any app frontmost hides it. If it was the last visible
      app, Finder becomes visible and frontmost.
+   - **Command+H** with Finder frontmost and another app visible hides Finder
+     normally (its windows stay open). When Finder is the last visible app,
+     Command+H sends Command+Option+W to close all Finder windows and Finder
+     stays as the shell.
    - **Option+Z** with a Finder window open closes Finder windows, shows Finder,
      and hides other apps.
    - If karabiner-config was installed: Finder Command+Q closes Finder windows,

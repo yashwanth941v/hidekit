@@ -128,8 +128,81 @@ PY
             esac
         done <<< "$result"
         if [[ "$cmd_h" == yes && "$option_z" == yes ]]; then
-            mode=karabiner
-            ok "Karabiner rules loaded and point at HideKit (Command+H, Option+Z)"
+            if python3 - "$CONFIG" "$BIN" <<'PY'
+import json
+import shlex
+import sys
+from pathlib import Path
+
+config_path = Path(sys.argv[1])
+binary = str(Path(sys.argv[2]).expanduser())
+data = json.loads(config_path.read_text(encoding="utf-8"))
+rule = next(
+    (
+        item
+        for profile in data.get("profiles", [])
+        if isinstance(profile, dict) and profile.get("selected") is True
+        for item in (profile.get("complex_modifications", {}).get("rules") or [])
+        if isinstance(item, dict)
+        and item.get("description") == "Command + H: hide the frontmost app, including the last visible app"
+    ),
+    None,
+)
+if rule is None:
+    raise SystemExit("missing Command+H rule")
+finder_branch = False
+non_finder_branch = False
+for manipulator in rule.get("manipulators", []):
+    if not isinstance(manipulator, dict):
+        continue
+    conditions = {
+        condition.get("type"): condition
+        for condition in (manipulator.get("conditions") or [])
+        if isinstance(condition, dict)
+    }
+    finder_condition = conditions.get("frontmost_application_if")
+    non_finder_condition = conditions.get("frontmost_application_unless")
+    to_events = [event for event in (manipulator.get("to") or []) if isinstance(event, dict)]
+    if isinstance(finder_condition, dict) and "^com\\.apple\\.finder$" in (finder_condition.get("bundle_identifiers") or []):
+        expected_hide = f"{shlex.quote(binary)} hide-front"
+        for event in to_events:
+            command = event.get("shell_command")
+            if not isinstance(command, str):
+                continue
+            checks_visible = (
+                'count (every application process whose background only is false '
+                'and visible is true and name is not "Finder")' in command
+            )
+            hides_when_other_visible = f"then {expected_hide}; else " in command
+            closes_windows_when_last = (
+                'keystroke "w" using {command down, option down}' in command
+            )
+            if checks_visible and hides_when_other_visible and closes_windows_when_last:
+                finder_branch = True
+    if isinstance(non_finder_condition, dict) and "^com\\.apple\\.finder$" in (non_finder_condition.get("bundle_identifiers") or []):
+        for event in to_events:
+            command = event.get("shell_command")
+            if not isinstance(command, str):
+                continue
+            try:
+                parts = shlex.split(command)
+            except ValueError:
+                continue
+            if len(parts) == 2 and str(Path(parts[0]).expanduser()) == binary and parts[1] == "hide-front":
+                non_finder_branch = True
+if not finder_branch:
+    raise SystemExit("Command+H rule is missing the Finder deny-last-app branch")
+if not non_finder_branch:
+    raise SystemExit("Command+H rule is missing the non-Finder HideKit hide-front branch")
+PY
+            then
+                mode=karabiner
+                ok "Karabiner rules loaded and point at HideKit (Command+H, Option+Z)"
+                ok "Finder Command+H hides Finder when another app is visible and closes Finder windows when Finder is the last visible app"
+            else
+                mode=broken
+                bad "Command+H rule is missing the Finder or non-Finder branch"
+            fi
         elif [[ "$cmd_h" == no && "$option_z" == no ]]; then
             mode=standalone
             ok "No HideKit Karabiner rules (standalone mode)"
@@ -210,6 +283,9 @@ print ""
 print "Manual permission checks (macOS does not expose these to scripts):"
 print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
 print "  - Option+Z needs Finder Automation approved for HideKit."
+if [[ "$mode" == "karabiner" ]]; then
+    print "  - Finder Command+H needs karabiner_console_user_server to control System Events."
+fi
 
 if [[ "$fail" -ne 0 ]]; then
     print -u2 ""

@@ -4,7 +4,7 @@ One tiny native macOS app bundle that fixes two window-hiding annoyances:
 
 | Shortcut | Action |
 | --- | --- |
-| **Command + H** | Hides the frontmost app, even when it is the last visible app. If no other app is visible, Finder becomes the visible fallback app so the hide succeeds. |
+| **Command + H** | Hides the frontmost app, even when it is the last visible app. If no other app is visible, Finder becomes the visible fallback app so the hide succeeds. When Finder itself is frontmost, it hides Finder normally if another app is visible; if Finder is the last visible app, it sends Command+Option+W to close all Finder windows and leaves Finder as the desktop shell. |
 | **Option + Z** | Closes all Finder windows, brings Finder forward, and hides every other app. |
 
 HideKit is not a menu bar app. In the recommended Karabiner-Elements setup it
@@ -96,7 +96,10 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
    **HideKit** may control **Finder**; click **OK**. If no prompt appears but
    Finder windows do not close, enable Finder under System Settings > Privacy &
    Security > Automation for HideKit.
-3. Press **Command+H** to hide the frontmost app.
+3. Press **Command+H** to hide the frontmost app. In Finder it hides Finder when
+   another app is visible; if Finder is the last visible app it closes all
+   Finder windows instead (this uses the existing `karabiner_console_user_server`
+   System Events permission; allow it when macOS asks).
 
 ## How it works
 
@@ -112,9 +115,15 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
     report visible, then hides the front app. This avoids the macOS behavior
     where the last visible app refuses to hide, which is what leaves a
     placeholder app in the menu bar and Dock.
-  - If Finder itself is frontmost, it only hides Finder when another visible
-    regular app can take focus. If Finder is the only visible app, nothing
-    happens.
+  - If Finder itself is frontmost, direct `HideKit hide-front` only hides
+    Finder when another visible regular app can take focus. In the installed
+    Karabiner mode, the Command+H rule intercepts Finder first (see below).
+- Installed Command+H rule for Finder: when Finder is frontmost the Karabiner
+  rule checks whether another visible regular app exists. If yes, it runs
+  `HideKit hide-front` (normal hide behavior: Finder hides and its windows stay
+  open for when Finder returns). If no, Finder is the last visible app and macOS
+  refuses to hide it, so the rule uses System Events to send Command+Option+W
+  and close all Finder windows, leaving Finder visible as the desktop shell.
 - `hide-all` (one-shot):
   - Closes every Finder window when Finder has open windows (AppleScript/Finder
     Automation),
@@ -125,8 +134,11 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
   pressed. The LoginAgent passes `daemon` explicitly.
 
 Karabiner-Elements maps `command + h` to
-`/Applications/HideKit.app/Contents/MacOS/HideKit hide-front` and `option + z`
-to `/usr/bin/open -g -n -a /Applications/HideKit.app --args hide-all`, with
+`/Applications/HideKit.app/Contents/MacOS/HideKit hide-front` (except when
+Finder is frontmost: if another app is visible it hides Finder normally, and
+only when Finder is the last visible app does it close all Finder windows) and
+`option + z` to
+`/usr/bin/open -g -n -a /Applications/HideKit.app --args hide-all`, with
 repeat disabled. Holding either shortcut does not spawn helpers repeatedly. If
 `/Applications` is not writable, the installer uses `~/Applications`; all paths
 are shell-quoted by the installer.
