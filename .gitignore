@@ -1,0 +1,7 @@
+.DS_Store
+build/
+hide-front/build/
+hide-all/build/
+
+__pycache__/
+*.pyc
