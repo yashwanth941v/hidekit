@@ -16,14 +16,15 @@ run `HideKit hide-all` via `open -g -n -a HideKit.app --args hide-all`, which
 lets macOS attribute the Finder Automation request to HideKit itself instead of
 to Karabiner's background helper.
 
-For Macs without Karabiner-Elements, the same executable can run as an invisible
-accessory app (`LSUIElement`) from a LoginAgent to listen for Option+Z. That
-standalone mode has no Dock icon and no menu bar item either, but Command+H
-still requires Karabiner.
-
-Looking for the full custom keyboard setup (Hyper Key, Fn tap Caps Lock, Safari
-shortcuts, keyboard backlight, and more)? See the companion
-[karabiner-config](https://github.com/yashwanth941v/karabiner-config) repo.
+For Macs without Karabiner-Elements, HideKit can still handle Option+Z on its
+own. That works because Karabiner is only a key remapper; it is not required
+for an app to listen for a shortcut. In standalone mode a LoginAgent starts
+HideKit at login as an invisible background app (`LSUIElement`, so no Dock icon
+or menu bar icon), and HideKit registers Option+Z as a global hotkey with
+macOS itself. This mode only provides Option+Z; Command+H is macOS's own
+per-app shortcut and cannot be replaced globally without a remapper like
+Karabiner. Karabiner mode is recommended because no HideKit process stays
+running.
 
 ## For AI agents
 
@@ -40,25 +41,6 @@ cd hidekit
 
 `./verify.sh` exits 0 when the automated checks pass. Manual permission prompts
 still need a human click the first time.
-
-### Full setup with the custom Karabiner config
-
-```sh
-git clone https://github.com/yashwanth941v/hidekit.git
-hidekit/install.sh --karabiner
-git clone https://github.com/yashwanth941v/karabiner-config.git
-karabiner-config/install.sh
-hidekit/verify.sh
-karabiner-config/verify.sh
-```
-
-Install Karabiner-Elements first (`brew install --cask karabiner-elements`).
-This repo owns HideKit.app and its Command+H / Option+Z rules; the
-`karabiner-config/install.sh` step calls this repo's `install.sh --karabiner`
-automatically after installing its own 10 rules, so running the
-`hidekit/install.sh --karabiner` step first is optional. The result is 12 Karabiner
-rules (Command+H, Option+Z, Finder Command+Q, Safari shortcuts, Hyper Key, Fn
-tap, backlight) and no background HideKit process.
 
 ## Requirements
 
@@ -94,8 +76,8 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
 
 ### First-run permissions
 
-1. Open Karabiner-Elements and approve its Input Monitoring and driver prompts
-   if you have not used it before.
+1. If you are using Karabiner mode, open Karabiner-Elements and approve its
+   Input Monitoring and driver prompts if you have not used it before.
 2. With a Finder window open, press **Option+Z**. macOS asks whether
    **HideKit** may control **Finder**; click **OK**. If no prompt appears but
    Finder windows do not close, enable Finder under System Settings > Privacy &
@@ -174,9 +156,7 @@ config backups remain next to `karabiner.json`.
 Everything needed to recreate HideKit is in this repo, so the GitHub repo itself
 is the backup. On a new Mac, install the requirements, clone the repo, run
 `./install.sh --karabiner` (or `./install.sh --standalone` without Karabiner),
-and grant the permissions above. The companion
-[karabiner-config](https://github.com/yashwanth941v/karabiner-config) repo backs
-up the rest of the custom Karabiner rules and scripts.
+and grant the permissions above.
 
 ## Customizing
 

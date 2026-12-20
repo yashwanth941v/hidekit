@@ -1,7 +1,6 @@
 # AGENTS.md
 
-Instructions for AI agents asked to install this repo on a Mac, including the
-full from-scratch setup with the companion `karabiner-config` repo.
+Instructions for AI agents asked to install this repo on a Mac.
 
 ## Goal
 
@@ -22,20 +21,21 @@ Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts
 - In Karabiner mode **no HideKit process stays running**: no Dock icon, no menu
   bar item, no LoginAgent. Karabiner launches the helper per keypress.
 - For Macs without Karabiner, `--standalone` installs the same app as an
-  invisible accessory (`LSUIElement`) LoginAgent that listens for Option+Z. It
-  still has no Dock or menu bar icon. Command+H requires Karabiner.
+  invisible accessory (`LSUIElement`) LoginAgent that registers Option+Z with
+  macOS as a global hotkey (no Karabiner involved). It still has no Dock or
+  menu bar icon, but only provides Option+Z; Command+H requires Karabiner.
 
 ## Supported environment
 
 - macOS 14 or newer. This repo does not support Windows or Linux.
-- Xcode Command Line Tools (`swiftc`, `python3`, `codesign`; plus `clang` and
-  `git` if installing the full `karabiner-config` setup).
+- Xcode Command Line Tools (`swiftc`, `python3`, `codesign`; plus `git` to
+  clone this repo).
 - Karabiner-Elements for Command+H and for the recommended no-process setup.
+  Without it, `--standalone` provides Option+Z only.
 
 ## Agent install procedure
 
-Run these steps in order from a shell on the target Mac. This is the full setup
-runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
+Run these steps in order from a shell on the target Mac.
 
 1. Confirm macOS and build tools:
 
@@ -88,44 +88,17 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
    want Karabiner-Elements (Option+Z only, invisible LoginAgent). Do not use
    standalone together with Karabiner rules: that would double-fire Option+Z.
 
-4. Optional but recommended for the full custom keyboard setup: install the
-   companion [karabiner-config](https://github.com/yashwanth941v/karabiner-config)
-   repo. It restores the 10 custom rules (Finder Command+Q, Safari shortcuts,
-   Hyper Key, Fn tap, backlight) and scripts, then invokes this repo's
-   `install.sh --karabiner` to install HideKit.app and add its Command+H and
-   Option+Z rules (12 rules total). It clones the hidekit repo from GitHub, or
-   uses `HIDEKIT_REPO_DIR` when set to a local checkout:
+4. Verify automated installation state:
 
    ```sh
-   cd ..
-   git clone https://github.com/yashwanth941v/karabiner-config.git
-   cd karabiner-config
-   ./install.sh
+   ./verify.sh
    ```
 
-   Important: `karabiner-config/install.sh` **replaces**
-   `~/.config/karabiner/karabiner.json` after backing it up to
-   `karabiner.json.bak-before-karabiner-config-<timestamp>`, then HideKit's
-   rules are added by this repo's installer (which makes its own backup). Tell
-   the user if the machine has existing personal rules not from this setup.
-   The HideKit installer also removes any standalone HideKit or HideAll
-   LoginAgent so Option+Z is handled only by Karabiner.
+   It must exit 0. It checks HideKit runs, legacy HideAll is gone, and
+   either the Karabiner rules invoke HideKit (Command+H directly, Option+Z via
+   `open`) with no LoginAgent/process, or standalone LoginAgent state is valid.
 
-5. Verify automated installation state:
-
-   ```sh
-   cd ../hidekit && ./verify.sh
-   cd ../karabiner-config && ./verify.sh   # only if installed in step 4
-   ```
-
-   Both must exit 0. `hidekit/verify.sh` checks HideKit runs, legacy
-   HideAll is gone, and either the Karabiner rules invoke HideKit (Command+H
-   directly, Option+Z via `open`) with no LoginAgent/process, or standalone
-   LoginAgent state is valid.
-   `karabiner-config/verify.sh` checks its 10 custom rules, Fn keys, and script
-   paths; HideKit's app and rules remain verified by `hidekit/verify.sh`.
-
-6. Tell the user about the manual permission steps that scripts cannot approve:
+5. Tell the user about the manual permission steps that scripts cannot approve:
 
    - Open Karabiner-Elements and approve Input Monitoring and its driver
      extension prompts if this is a fresh install.
@@ -133,12 +106,8 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      Automation prompt for **Finder** (it should name **HideKit**). If no prompt
      appears and Finder windows do not close, enable Finder for HideKit in
      System Settings > Privacy & Security > Automation.
-   - Allow `karabiner_console_user_server` to control **System Events** when
-     macOS prompts (used by the Finder Command+Q rule in karabiner-config). If
-     dismissed, enable it in System Settings > Privacy & Security >
-     Automation.
 
-7. Smoke tests:
+6. Smoke tests:
 
    - **Command+H** with any app frontmost hides it. If it was the last visible
      app, Finder becomes visible and frontmost.
@@ -148,9 +117,6 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      Finder stays as the shell.
    - **Option+Z** with a Finder window open closes Finder windows, shows Finder,
      and hides other apps.
-   - If karabiner-config was installed: Finder Command+Q closes Finder windows,
-     Caps Lock + H/J/K/L sends arrows, and Option+F1/F2 changes keyboard
-     backlight.
 
 ## Switching modes
 
@@ -181,9 +147,6 @@ Karabiner rules would both handle Option+Z.
   `./install.sh --karabiner`.
 - `verify.sh` fails on standalone LaunchAgent: re-run `./install.sh --standalone`
   and inspect `launchctl print gui/$(id -u)/com.yashwanth.hidekit`.
-- `error: could not clone ... hidekit` during karabiner-config install:
-  check network access, or set `HIDEKIT_REPO_DIR` to a local hidekit
-  checkout, then re-run.
 - If shortcuts do not respond after verification passes, confirm
   Karabiner-Elements is running, has Input Monitoring permission, and restart it
   once to reload the config. If Option+Z hides apps but does not close Finder
