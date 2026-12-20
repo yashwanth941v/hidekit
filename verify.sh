@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Verifies that HideKit is installed on this Mac.
+# Verifies that HideKit and the complete custom Karabiner setup are installed.
 # Exit code 0 means all automated checks passed.
 set -u
 
@@ -44,7 +44,11 @@ else
     bad "HideKit executable missing or not executable: $BIN"
 fi
 
-CONFIG="$HOME/.config/karabiner/karabiner.json"
+CONFIG="${KARABINER_JSON:-$HOME/.config/karabiner/karabiner.json}"
+CONFIG="${CONFIG:A}"
+KARABINER_DIR="${CONFIG:h}"
+
+mode=broken
 cmd_h=no
 option_z=no
 if [[ -f "$CONFIG" ]]; then
@@ -120,6 +124,7 @@ PY
     rc=$?
     if [[ $rc -ne 0 ]]; then
         bad "Karabiner config check failed: $CONFIG"
+        mode=broken
     else
         while IFS='=' read -r key value; do
             case "$key" in
@@ -228,6 +233,119 @@ if [[ "${mode:-}" == karabiner ]]; then
     else
         ok "no HideKit daemon process running"
     fi
+
+    for file in \
+        "$KARABINER_DIR/kb-backlight.sh" \
+        "$KARABINER_DIR/kb-brightness" \
+        "$KARABINER_DIR/toggle-app.sh"
+    do
+        if [[ -x "$file" ]]; then
+            ok "executable: $file"
+        else
+            bad "missing or not executable: $file"
+        fi
+    done
+
+    if [[ -x "$KARABINER_DIR/kb-brightness" ]]; then
+        if level="$("$KARABINER_DIR/kb-brightness" get 2>/dev/null)"; then
+            ok "kb-brightness responds (level $level)"
+        else
+            print "note: kb-brightness get failed (expected on Macs without a keyboard backlight)"
+        fi
+    fi
+
+    if python3 - "$CONFIG" "$KARABINER_DIR" <<'PY'
+import json
+import os
+import shlex
+import sys
+from pathlib import Path
+
+config_path = Path(sys.argv[1])
+karabiner_dir = Path(sys.argv[2]).expanduser()
+raw = config_path.read_text(encoding="utf-8")
+if "{{" in raw or "}}" in raw:
+    raise SystemExit("config contains unresolved template placeholders")
+data = json.loads(raw)
+
+expected_descriptions = [
+    "Finder: Command + Q closes all windows, then returns to the previous app if one is open",
+    "Safari: Remap Cmd+Shift+C to Copy Current URL and Escape Focus",
+    "Safari: Remap Cmd+E strictly to Tab Overview",
+    "Safari: Remap Cmd+S strictly to Sidebar Toggle (No Hyper Key interference)",
+    "Hyper Key (Caps Lock) + HJKL Navigation (J=Left, K=Right, H=Up, L=Down)",
+    "Change §/± to `/~",
+    "Shift + Delete to Forward Delete",
+    "Fn: tap = Caps Lock, hold = Fn",
+    "Option + F1/F2: keyboard backlight down/up",
+]
+
+profiles = data.get("profiles")
+if not isinstance(profiles, list) or not profiles:
+    raise SystemExit("no Karabiner profiles found")
+
+selected = next(
+    (p for p in profiles if isinstance(p, dict) and p.get("selected") is True),
+    None,
+)
+if selected is None:
+    raise SystemExit("no selected Karabiner profile found")
+
+complex_modifications = selected.get("complex_modifications", {})
+rules = complex_modifications.get("rules", [])
+if not isinstance(rules, list) or len(rules) < 12:
+    raise SystemExit(
+        f"expected at least 12 complex modification rules, found "
+        f"{len(rules) if isinstance(rules, list) else 0}"
+    )
+
+descriptions = [rule.get("description") for rule in rules if isinstance(rule, dict)]
+for expected in expected_descriptions:
+    if expected not in descriptions:
+        raise SystemExit(f"missing rule: {expected}")
+if None not in descriptions:
+    raise SystemExit("missing Caps Lock to Hyper key rule")
+
+fn_keys = selected.get("fn_function_keys", [])
+if not isinstance(fn_keys, list) or len(fn_keys) != 6:
+    raise SystemExit("fn_function_keys missing or incomplete")
+
+checked_commands = 0
+for rule in rules:
+    if not isinstance(rule, dict):
+        continue
+    for manipulator in rule.get("manipulators", []):
+        if not isinstance(manipulator, dict):
+            continue
+        events = []
+        for key in ("to", "to_if_alone", "to_if_held_down"):
+            events.extend(manipulator.get(key) or [])
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            command = event.get("shell_command")
+            if not isinstance(command, str):
+                continue
+            try:
+                parts = shlex.split(command)
+            except ValueError:
+                continue
+            if not parts:
+                continue
+            executable = Path(parts[0]).expanduser()
+            if str(executable).startswith(str(karabiner_dir)):
+                checked_commands += 1
+                if not executable.is_file() or not os.access(executable, os.X_OK):
+                    raise SystemExit(f"missing executable referenced by rule: {executable}")
+
+if checked_commands < 4:
+    raise SystemExit(f"expected at least 4 local script references, found {checked_commands}")
+PY
+    then
+        ok "Karabiner config has all 12 rules, Fn keys, and working script paths"
+    else
+        bad "Karabiner custom configuration check failed: $CONFIG"
+    fi
 elif [[ "${mode:-}" == standalone ]]; then
     if [[ -f "$NEW_PLIST" ]]; then
         ok "HideKit standalone LaunchAgent file present"
@@ -250,8 +368,12 @@ print ""
 print "Manual permission checks (macOS does not expose these to scripts):"
 if [[ "$mode" == "karabiner" ]]; then
     print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
+    print "  - Finder Command+Q needs karabiner_console_user_server to control System Events."
 fi
 print "  - Option+Z needs Finder Automation approved for HideKit."
+if [[ "$mode" == "standalone" ]]; then
+    print "note: Command+H needs Karabiner-Elements; re-run ./install.sh --karabiner after installing it."
+fi
 
 if [[ "$fail" -ne 0 ]]; then
     print -u2 ""
