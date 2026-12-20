@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.1"
+private let hideKitVersion = "2.1.2"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -28,17 +28,18 @@ private enum HideActions {
             app.activationPolicy == .regular && !app.isHidden
         }
 
-        // Finder has no other fallback app. Only hide it when another visible
-        // regular app can take focus.
+        // Finder cannot be hidden when it is the last visible app. If another
+        // visible regular app can take focus, hide Finder normally. Otherwise
+        // launch hide-all through LaunchServices so Finder's windows close
+        // with HideKit's own Finder Automation permission.
         if front.bundleIdentifier == finderBundleID {
-            for app in workspace.runningApplications {
-                if app.processIdentifier == front.processIdentifier {
-                    continue
-                }
-                if isVisibleRegular(app) {
-                    front.hide()
-                    break
-                }
+            let hasOtherVisibleApp = workspace.runningApplications.contains { app in
+                app.processIdentifier != front.processIdentifier && isVisibleRegular(app)
+            }
+            if hasOtherVisibleApp {
+                front.hide()
+            } else {
+                closeFinderWindows()
             }
             return
         }
@@ -73,6 +74,29 @@ private enum HideActions {
         }
 
         front.hide()
+    }
+
+    /// Close all Finder windows by launching `HideKit hide-all` through
+    /// LaunchServices, which gives macOS's Finder Automation permission to
+    /// HideKit itself instead of to Karabiner's background helper.
+    private static func closeFinderWindows() {
+        let bundlePath = Bundle.main.bundlePath
+        guard bundlePath.hasSuffix(".app") else {
+            debugLog("cannot locate HideKit.app bundle for Finder fallback")
+            return
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-g", "-n", "-a", bundlePath, "--args", "hide-all"]
+        do {
+            try process.run()
+            process.waitUntilExit()
+            if process.terminationStatus != 0 {
+                debugLog("open hide-all exited with status \(process.terminationStatus)")
+            }
+        } catch {
+            debugLog("failed to launch hide-all for Finder fallback: \(error)")
+        }
     }
 
     /// Close all Finder windows, bring Finder forward, and hide every other app.

@@ -8,10 +8,11 @@ full from-scratch setup with the companion `karabiner-config` repo.
 Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts:
 
 - **Command+H** hides the frontmost app, including the last visible app, using
-  Karabiner-Elements to run `HideKit hide-front` as a one-shot command. When
-  Finder is frontmost and another visible app exists, it hides Finder normally.
-  Only when Finder is the last visible app (macOS refuses to hide it then) does
-  the rule fall back to Finder Command+Q behavior and close all Finder windows.
+  Karabiner-Elements to run `HideKit hide-front` as a one-shot command. HideKit
+  handles Finder internally: when Finder is frontmost and another visible app
+  exists, it hides Finder normally. Only when Finder is the last visible app
+  (macOS refuses to hide it then) does it launch `HideKit hide-all` through
+  LaunchServices to close all Finder windows like Finder Command+Q.
 - **Option+Z** closes Finder windows, brings Finder forward, and hides all other
   apps via a Karabiner-Elements rule that launches `HideKit hide-all` through
   LaunchServices (`/usr/bin/open -g -n -a /Applications/HideKit.app --args
@@ -130,9 +131,9 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      appears and Finder windows do not close, enable Finder for HideKit in
      System Settings > Privacy & Security > Automation.
    - Allow `karabiner_console_user_server` to control **System Events** when
-     macOS prompts (used by the Finder Command+Q rule and the Finder Command+H
-     visibility check in karabiner-config). If dismissed, enable it in System
-     Settings > Privacy & Security > Automation.
+     macOS prompts (used by the Finder Command+Q rule in karabiner-config). If
+     dismissed, enable it in System Settings > Privacy & Security >
+     Automation.
 
 7. Smoke tests:
 

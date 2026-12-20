@@ -4,13 +4,10 @@
 The edit is idempotent: re-running install replaces the existing HideKit rules
 instead of adding duplicates, and every other rule is left untouched.
 
-Command+H rule branches:
-- Finder is frontmost and another visible regular app exists: run
-  `HideKit hide-front` (normal hide behavior for Finder).
-- Finder is frontmost and is the last visible app: macOS will not hide Finder,
-  so launch `HideKit hide-all` via LaunchServices to close all Finder windows.
-- Any other app is frontmost: run `HideKit hide-front`, which handles Finder as
-  the fallback app when hiding the last visible app.
+Command+H runs `HideKit hide-front` directly for every app. HideKit handles
+Finder internally: it hides Finder when another visible app exists, and when
+Finder is the last visible app it launches `HideKit hide-all` via LaunchServices
+to close all Finder windows.
 """
 
 from __future__ import annotations
@@ -66,26 +63,6 @@ def app_binary() -> Path:
     return default_app_binary()
 
 
-def finder_cmd_h_command(binary: Path) -> str:
-    """Command+H while Finder is frontmost.
-
-    If another visible regular app exists, use normal Command+H behavior and
-    hide Finder. If Finder is the last visible app, macOS will not hide it, so
-    close all Finder windows like the Finder Command+Q rule instead. That runs
-    HideKit hide-all through LaunchServices so HideKit's existing Finder
-    Automation permission handles the window closing without needing System
-    Events keystroke permission for Karabiner.
-    """
-    app = app_bundle(binary)
-    return (
-        "if [ \"$(/usr/bin/osascript -e 'tell application \"System Events\" to "
-        "count (every application process whose background only is false and "
-        "visible is true and name is not \"Finder\")')\" -gt 0 ]; then "
-        f"{shlex.quote(str(binary))} hide-front; "
-        f"else /usr/bin/open -g -n -a {shlex.quote(str(app))} --args hide-all; fi"
-    )
-
-
 def command_h_from() -> dict[str, Any]:
     return {
         "key_code": "h",
@@ -100,32 +77,7 @@ def make_cmd_h_rule(binary: Path) -> dict[str, Any]:
     return {
         "description": CMD_H_DESCRIPTION,
         "manipulators": [
-            # Finder cannot be hidden when it is the last visible app. Only in
-            # that case fall back to the Finder Command+Q behavior of closing
-            # all Finder windows. Otherwise hide Finder normally via HideKit.
             {
-                "conditions": [
-                    {
-                        "bundle_identifiers": ["^com\\.apple\\.finder$"],
-                        "type": "frontmost_application_if",
-                    }
-                ],
-                "from": command_h_from(),
-                "to": [
-                    {
-                        "repeat": False,
-                        "shell_command": finder_cmd_h_command(binary),
-                    }
-                ],
-                "type": "basic",
-            },
-            {
-                "conditions": [
-                    {
-                        "bundle_identifiers": ["^com\\.apple\\.finder$"],
-                        "type": "frontmost_application_unless",
-                    }
-                ],
                 "from": command_h_from(),
                 "to": [
                     {
@@ -134,7 +86,7 @@ def make_cmd_h_rule(binary: Path) -> dict[str, Any]:
                     }
                 ],
                 "type": "basic",
-            },
+            }
         ],
     }
 
