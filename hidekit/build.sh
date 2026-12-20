@@ -11,14 +11,17 @@ swiftc -O -swift-version 5 \
     -o "$APP/Contents/MacOS/HideKit" \
     Sources/main.swift
 
-# Use a stable Apple Development identity when available so macOS keeps
-# Automation permission across rebuilds. Fall back to ad-hoc otherwise.
+# Use a stable signing identity when available so macOS keeps Automation
+# permission across rebuilds. Fall back to ad-hoc otherwise.
 IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null \
-    | sed -n 's/^ *[0-9][0-9]*) [0-9A-F]* "\(Apple Development:.*\)"$/\1/p' \
-    | head -1)
+    | sed -nE 's/^ *[0-9]+\) [0-9A-F]+ "((Apple Development|Developer ID Application|Mac Developer):.*)"$/\1/p' \
+    | sed -n '1p' || true)
 if [[ -n "$IDENTITY" ]]; then
+    echo "Signing with: $IDENTITY"
     codesign --force --sign "$IDENTITY" "$APP"
 else
+    echo "warning: no Apple Development, Developer ID Application, or Mac Developer identity found; signing ad-hoc." >&2
+    echo "warning: ad-hoc builds get a new code identity after every rebuild, so macOS may drop Finder Automation permission after reinstalls." >&2
     codesign --force --sign - "$APP"
 fi
 echo "Built $APP"

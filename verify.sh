@@ -6,6 +6,7 @@ set -u
 cd "${0:A:h}"
 
 fail=0
+mode=broken
 ok() { print "ok: $*" }
 bad() { print -u2 "FAIL: $*"; fail=1 }
 
@@ -47,6 +48,7 @@ fi
 CONFIG="$HOME/.config/karabiner/karabiner.json"
 cmd_h=no
 option_z=no
+managed=0
 if [[ -f "$CONFIG" ]]; then
     result="$(python3 - "$CONFIG" "$BIN" <<'PY'
 import json
@@ -66,20 +68,25 @@ description_map = {
     "Command + H: hide the frontmost app, including the last visible app": "hide-front",
     "Option + Z: close Finder windows and hide all other apps": "hide-all",
 }
-found = {value: False for value in description_map.values()}
+managed = []
+missing = []
+any_present = False
 
-for profile in profiles:
-    if not isinstance(profile, dict) or profile.get("selected") is not True:
+for index, profile in enumerate(profiles, start=1):
+    if not isinstance(profile, dict):
         continue
+    name = profile.get("name") or f"profile {index}"
     rules = profile.get("complex_modifications", {}).get("rules", [])
     if not isinstance(rules, list):
-        continue
+        rules = []
+    found = {value: False for value in description_map.values()}
     for rule in rules:
         if not isinstance(rule, dict):
             continue
         expected_arg = description_map.get(rule.get("description"))
         if expected_arg is None:
             continue
+        any_present = True
         for manipulator in rule.get("manipulators", []):
             if not isinstance(manipulator, dict):
                 continue
@@ -109,22 +116,34 @@ for profile in profiles:
                     ]
                 if matched:
                     found[expected_arg] = True
-    break
-else:
-    raise SystemExit("no selected Karabiner profile found")
+    if all(found.values()):
+        managed.append(name)
+    else:
+        missing_names = [key for key, value in found.items() if not value]
+        missing.append(f"{name} (missing {', '.join(missing_names)})")
 
-print(f"hide-front={'yes' if found['hide-front'] else 'no'}")
-print(f"hide-all={'yes' if found['hide-all'] else 'no'}")
+if any_present and missing:
+    raise SystemExit(
+        "HideKit rules are missing or outdated in profile(s): "
+        + "; ".join(missing)
+        + " (re-run ./install.sh --karabiner)"
+    )
+
+print(f"hide-front={'yes' if managed else 'no'}")
+print(f"hide-all={'yes' if managed else 'no'}")
+print(f"managed={len(managed)}")
 PY
 )"
     rc=$?
     if [[ $rc -ne 0 ]]; then
-        bad "Karabiner config check failed: $CONFIG"
+        mode=broken
+        bad "Karabiner config check failed: $CONFIG (run ./install.sh --karabiner to update all profiles)"
     else
         while IFS='=' read -r key value; do
             case "$key" in
                 hide-front) cmd_h="$value" ;;
                 hide-all) option_z="$value" ;;
+                managed) managed="$value" ;;
             esac
         done <<< "$result"
         if [[ "$cmd_h" == yes && "$option_z" == yes ]]; then
@@ -136,44 +155,60 @@ from pathlib import Path
 
 config_path = Path(sys.argv[1])
 binary = str(Path(sys.argv[2]).expanduser())
-data = json.loads(config_path.read_text(encoding="utf-8"))
-rule = next(
-    (
-        item
-        for profile in data.get("profiles", [])
-        if isinstance(profile, dict) and profile.get("selected") is True
-        for item in (profile.get("complex_modifications", {}).get("rules") or [])
-        if isinstance(item, dict)
-        and item.get("description") == "Command + H: hide the frontmost app, including the last visible app"
-    ),
-    None,
-)
-if rule is None:
-    raise SystemExit("missing Command+H rule")
 expected_hide = f"{shlex.quote(binary)} hide-front"
-manipulators = [m for m in (rule.get("manipulators") or []) if isinstance(m, dict)]
-if len(manipulators) != 1:
-    raise SystemExit("Command+H rule should have exactly one direct HideKit hide-front manipulator")
-commands = [
-    e.get("shell_command")
-    for e in (manipulators[0].get("to") or [])
-    if isinstance(e, dict) and isinstance(e.get("shell_command"), str)
+data = json.loads(config_path.read_text(encoding="utf-8"))
+profiles = [
+    profile
+    for profile in data.get("profiles", [])
+    if isinstance(profile, dict)
 ]
-if commands != [expected_hide]:
-    raise SystemExit("Command+H rule does not run HideKit hide-front directly")
-conditions = manipulators[0].get("conditions") or []
-if not any(
-    isinstance(condition, dict)
-    and condition.get("type") == "frontmost_application_unless"
-    and condition.get("bundle_identifiers")
-    for condition in conditions
-):
-    raise SystemExit("Command+H rule is missing the launcher exclusion condition")
+if not profiles:
+    raise SystemExit("no Karabiner profiles found")
+
+for index, profile in enumerate(profiles, start=1):
+    name = profile.get("name") or f"profile {index}"
+    rules = profile.get("complex_modifications", {}).get("rules") or []
+    matching = [
+        rule
+        for rule in rules
+        if isinstance(rule, dict)
+        and rule.get("description") == "Command + H: hide the frontmost app, including the last visible app"
+    ]
+    if len(matching) != 1:
+        raise SystemExit(f"profile '{name}' should have exactly one Command+H rule")
+    manipulators = [m for m in (matching[0].get("manipulators") or []) if isinstance(m, dict)]
+    if len(manipulators) != 1:
+        raise SystemExit(f"profile '{name}': Command+H rule should have one direct hide-front manipulator")
+    commands = [
+        e.get("shell_command")
+        for e in (manipulators[0].get("to") or [])
+        if isinstance(e, dict) and isinstance(e.get("shell_command"), str)
+    ]
+    if commands != [expected_hide]:
+        raise SystemExit(f"profile '{name}': Command+H rule does not run HideKit hide-front directly")
+    conditions = manipulators[0].get("conditions") or []
+    if not any(
+        isinstance(condition, dict)
+        and condition.get("type") == "frontmost_application_unless"
+        and condition.get("bundle_identifiers")
+        for condition in conditions
+    ):
+        raise SystemExit(f"profile '{name}': Command+H rule is missing the launcher exclusion condition")
 PY
             then
                 mode=karabiner
-                ok "Karabiner rules loaded and point at HideKit (Command+H, Option+Z)"
+                ok "Karabiner rules point at HideKit in all $managed profile(s) (Command+H, Option+Z)"
                 ok "Command+H runs HideKit hide-front directly and skips launcher/accessory apps"
+                if [[ -d "/Applications/Karabiner-Elements.app" ]]; then
+                    ok "Karabiner-Elements installed"
+                else
+                    bad "Karabiner-Elements not installed in /Applications"
+                fi
+                if pgrep -x Karabiner-Console-User-Server >/dev/null 2>&1 || pgrep -x karabiner_console_user_server >/dev/null 2>&1; then
+                    ok "Karabiner-Elements is running"
+                else
+                    bad "Karabiner-Elements is not running (open Karabiner-Elements so the rules take effect)"
+                fi
             else
                 mode=broken
                 bad "Command+H rule is not a direct HideKit hide-front command with launcher exclusions"
@@ -183,7 +218,7 @@ PY
             ok "No HideKit Karabiner rules (standalone mode)"
         else
             mode=broken
-            bad "only one HideKit Karabiner rule is present (Command+H=$cmd_h, Option+Z=$option_z)"
+            bad "HideKit rules are missing or broken in one or more Karabiner profiles"
         fi
     fi
 else

@@ -52,6 +52,11 @@ fi
 
 print "==> Building HideKit"
 ./hidekit/build.sh
+if codesign -dv "hidekit/build/HideKit.app" 2>&1 | grep "Signature=adhoc" >/dev/null 2>&1; then
+    print -u2 "warning: HideKit.app was signed ad-hoc."
+    print -u2 "         macOS may drop Finder Automation permission after every rebuild; add an"
+    print -u2 "         Apple Development, Developer ID Application, or Mac Developer identity to keep it."
+fi
 
 if [[ -n "${HIDEKIT_APP_DIR:-}" ]]; then
     APP_DIR="${HIDEKIT_APP_DIR:A}"
@@ -64,6 +69,17 @@ else
 fi
 APP_PATH="$APP_DIR/HideKit.app"
 HIDEKIT_BIN="$APP_PATH/Contents/MacOS/HideKit"
+
+# Stage the new bundle before stopping anything or replacing the old app, so a
+# failed copy leaves the existing HideKit.app (and Karabiner rules) working.
+STAGED_APP="$APP_DIR/.HideKit.app.stage.$$"
+BACKUP_APP="$APP_DIR/.HideKit.app.old.$$"
+cleanup() { rm -rf "$STAGED_APP" "$BACKUP_APP"; }
+trap cleanup EXIT
+rm -rf "$STAGED_APP" "$BACKUP_APP"
+print "==> Staging HideKit.app"
+cp -R "hidekit/build/HideKit.app" "$STAGED_APP"
+chmod +x "$STAGED_APP/Contents/MacOS/HideKit"
 
 UID_NUM="$(id -u)"
 OLD_LABEL="com.yashwanth.hideall"
@@ -91,8 +107,17 @@ fi
 rm -f "$HOME/.config/karabiner/bin/hide-front"
 
 print "==> Installing HideKit.app to $APP_PATH"
-rm -rf "$APP_PATH"
-cp -R "hidekit/build/HideKit.app" "$APP_PATH"
+if [[ -e "$APP_PATH" ]]; then
+    mv "$APP_PATH" "$BACKUP_APP"
+fi
+if ! mv "$STAGED_APP" "$APP_PATH"; then
+    if [[ -e "$BACKUP_APP" && ! -e "$APP_PATH" ]]; then
+        mv "$BACKUP_APP" "$APP_PATH"
+    fi
+    print -u2 "error: failed to install HideKit.app to $APP_PATH"
+    exit 1
+fi
+rm -rf "$BACKUP_APP"
 chmod +x "$HIDEKIT_BIN"
 export HIDEKIT_BIN
 

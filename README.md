@@ -59,7 +59,7 @@ mode automatically unless you pass one:
 
 | Flag | Mode | What it does |
 | --- | --- | --- |
-| `--karabiner` | Recommended / default when Karabiner is present | Installs `HideKit.app`, adds Command+H and Option+Z rules to `~/.config/karabiner/karabiner.json`, removes any standalone LoginAgent. No HideKit process runs in the background. |
+| `--karabiner` | Recommended / default when Karabiner is present | Installs `HideKit.app`, adds Command+H and Option+Z rules to every profile in `~/.config/karabiner/karabiner.json`, removes any standalone LoginAgent. No HideKit process runs in the background. |
 | `--standalone` | Default when Karabiner is absent | Installs `HideKit.app`, removes HideKit's Karabiner rules, and loads `~/Library/LaunchAgents/com.yashwanth.hidekit.plist` as an invisible Option+Z listener. |
 | `--app-only` | Standalone app install | Installs `HideKit.app` and removes legacy HideAll leftovers, without editing Karabiner rules or installing a LoginAgent. |
 | no flag | Auto | `--karabiner` if Karabiner-Elements or `karabiner.json` exists, otherwise `--standalone`. |
@@ -68,7 +68,14 @@ In every mode the installer stops and removes the legacy `HideAll.app`,
 `com.yashwanth.hideall` LaunchAgent, and `~/.config/karabiner/bin/hide-front`
 helper. Karabiner edits are backed up first to
 `karabiner.json.bak-before-hidekit-<timestamp>`. Re-running replaces
-HideKit's two rules instead of duplicating them and leaves all other rules alone.
+HideKit's two rules in every profile instead of duplicating them and leaves all
+other rules alone.
+
+Signing: the build uses an Apple Development, Developer ID Application, or Mac
+Developer identity from your keychain when one is available. Without one it
+signs ad-hoc and prints a warning; macOS may then drop Finder Automation
+permission after each rebuild, so add a signing identity or re-approve Finder
+when prompted.
 
 ### First-run permissions
 
@@ -130,7 +137,8 @@ repeat disabled. Holding either shortcut does not spawn helpers repeatedly. If
 are shell-quoted by the installer.
 
 Set `HIDEKIT_DEBUG=1` in the environment to print timing and Finder Automation
-errors to stderr.
+errors to stderr. `hide-front` and `hide-all` check the outcome, retry once,
+and exit nonzero if the action still failed.
 
 ## Verify
 
@@ -139,9 +147,10 @@ errors to stderr.
 ```
 
 Exit code 0 means `HideKit.app` runs, legacy HideAll is gone, and either both
-Karabiner rules point at HideKit (no background process) or the standalone
-LoginAgent is present and running (no Karabiner rules). The macOS permission
-prompts still require a human click the first time.
+Karabiner rules point at HideKit in every Karabiner profile (with
+Karabiner-Elements installed and running and no background HideKit process) or
+the standalone LoginAgent is present and running (no Karabiner rules). The
+macOS permission prompts still require a human click the first time.
 
 ## Uninstall
 
@@ -150,8 +159,8 @@ prompts still require a human click the first time.
 ```
 
 This stops and removes HideKit and legacy HideAll leftovers, removes both
-HideKit Karabiner rules, and removes the old `hide-front` helper. Karabiner
-config backups remain next to `karabiner.json`.
+HideKit Karabiner rules from every profile, and removes the old `hide-front`
+helper. Karabiner config backups remain next to `karabiner.json`.
 
 ## Backups and moving to another Mac
 

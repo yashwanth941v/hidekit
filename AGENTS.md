@@ -80,11 +80,15 @@ Run these steps in order from a shell on the target Mac.
    `HideKit.app`, installs it to `/Applications` (or `~/Applications` if
    `/Applications` is not writable), stops and removes legacy `HideAll.app`,
    `com.yashwanth.hideall`, and `~/.config/karabiner/bin/hide-front`, then adds
-   Command+H and Option+Z rules at the top of
+   Command+H and Option+Z rules at the top of every profile in
    `~/.config/karabiner/karabiner.json` without touching other rules. Existing
    config is backed up first to
-   `karabiner.json.bak-before-hidekit-<timestamp>`. It does not install a
-   LoginAgent.
+   `karabiner.json.bak-before-hidekit-<timestamp>`. The app is staged before the
+   old bundle is replaced, and it does not install a LoginAgent.
+
+   If no Apple Development, Developer ID Application, or Mac Developer signing
+   identity is found, the build signs ad-hoc and prints a warning; macOS may
+   then drop Finder Automation permission after every rebuild.
 
    Use `./install.sh --standalone` only when the user does not have and does not
    want Karabiner-Elements (Option+Z only, invisible LoginAgent). Do not use
@@ -97,8 +101,10 @@ Run these steps in order from a shell on the target Mac.
    ```
 
    It must exit 0. It checks HideKit runs, legacy HideAll is gone, and
-   either the Karabiner rules invoke HideKit (Command+H directly, Option+Z via
-   `open`) with no LoginAgent/process, or standalone LoginAgent state is valid.
+   either the Karabiner rules invoke HideKit in every profile (Command+H
+   directly with launcher exclusions, Option+Z via `open`), Karabiner-Elements
+   is installed and its console user server is running, and there is no
+   LoginAgent/process, or standalone LoginAgent state is valid.
 
 5. Tell the user about the manual permission steps that scripts cannot approve:
 
@@ -134,7 +140,7 @@ Karabiner rules would both handle Option+Z.
 
 - HideKit version/help: `/Applications/HideKit.app/Contents/MacOS/HideKit --version`
 - Show HideKit rules:
-  `python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.config/karabiner/karabiner.json"))); [print(r.get("description")) for r in d["profiles"][0]["complex_modifications"]["rules"][:2]]'`
+  `python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.config/karabiner/karabiner.json"))); [print(p.get("name"), r.get("description")) for p in d["profiles"] for r in p["complex_modifications"]["rules"][:2]]'`
 - Check standalone LoginAgent (if used):
   `launchctl print gui/$(id -u)/com.yashwanth.hidekit | head -20`
 - Uninstall HideKit and its Karabiner rules:
@@ -145,8 +151,13 @@ Karabiner rules would both handle Option+Z.
 - `error: swiftc/python3/codesign not found`: install Xcode Command Line Tools.
 - `error: ... karabiner.json is not valid JSON`: do not overwrite the user's
   config; ask them to fix or inspect it first.
-- `verify.sh` fails with "only one HideKit Karabiner rule is present": re-run
-  `./install.sh --karabiner`.
+- `verify.sh` reports HideKit rules missing/outdated in a profile: re-run
+  `./install.sh --karabiner` to add them to every profile.
+- `verify.sh` reports Karabiner-Elements is not running: open
+  Karabiner-Elements so the rules take effect.
+- `warning: HideKit.app was signed ad-hoc`: add an Apple Development, Developer
+  ID Application, or Mac Developer identity, or re-approve Finder Automation
+  after each rebuild.
 - `verify.sh` fails on standalone LaunchAgent: re-run `./install.sh --standalone`
   and inspect `launchctl print gui/$(id -u)/com.yashwanth.hidekit`.
 - If shortcuts do not respond after verification passes, confirm

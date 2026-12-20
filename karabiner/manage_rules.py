@@ -230,27 +230,36 @@ def save_config(path: Path, data: dict[str, Any]) -> Path | None:
 
 def install(path: Path) -> None:
     data = load_config(path)
-    profile = selected_profile(data)
-
-    complex_modifications = profile.get("complex_modifications")
-    if not isinstance(complex_modifications, dict):
-        complex_modifications = {}
-        profile["complex_modifications"] = complex_modifications
-
-    rules = complex_modifications.get("rules")
-    if not isinstance(rules, list):
-        rules = []
-        complex_modifications["rules"] = rules
+    profiles = data.get("profiles")
+    if not isinstance(profiles, list):
+        profiles = []
+        data["profiles"] = profiles
+    selected_profile(data)
 
     binary = app_binary()
-    rules[:] = [rule for rule in rules if not is_our_rule(rule)]
-    rules.insert(0, make_option_z_rule(binary))
-    rules.insert(0, make_cmd_h_rule(binary))
+    managed = 0
+    for profile in profiles:
+        if not isinstance(profile, dict):
+            continue
+        complex_modifications = profile.get("complex_modifications")
+        if not isinstance(complex_modifications, dict):
+            complex_modifications = {}
+            profile["complex_modifications"] = complex_modifications
+
+        rules = complex_modifications.get("rules")
+        if not isinstance(rules, list):
+            rules = []
+            complex_modifications["rules"] = rules
+
+        rules[:] = [rule for rule in rules if not is_our_rule(rule)]
+        rules.insert(0, make_option_z_rule(binary))
+        rules.insert(0, make_cmd_h_rule(binary))
+        managed += 1
 
     backup = save_config(path, data)
     if backup is not None:
         print(f"Backed up Karabiner config to {backup}")
-    print(f"Installed HideKit Command+H and Option+Z rules in {path}")
+    print(f"Installed HideKit Command+H and Option+Z rules in {managed} profile(s) in {path}")
     print(
         f"Command+H runs: {binary} hide-front "
         "(for Finder: hides Finder if another app is visible, otherwise closes all Finder windows)"
