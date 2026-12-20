@@ -26,22 +26,6 @@ per-app shortcut and cannot be replaced globally without a remapper like
 Karabiner. Karabiner mode is recommended because no HideKit process stays
 running.
 
-## For AI agents
-
-Point your agent at this repo and tell it to install it. Machine-readable
-instructions, including the full from-scratch setup runbook, are in
-[`AGENTS.md`](AGENTS.md). The non-interactive path for this repo is:
-
-```sh
-git clone https://github.com/yashwanth941v/hidekit.git
-cd hidekit
-./install.sh --karabiner
-./verify.sh
-```
-
-`./verify.sh` exits 0 when the automated checks pass. Manual permission prompts
-still need a human click the first time.
-
 ## Requirements
 
 - macOS 14 or newer (tested on macOS 27.3)
@@ -50,6 +34,18 @@ still need a human click the first time.
   setup and for Command+H: `brew install --cask karabiner-elements`
 
 ## Install
+
+### With an AI agent
+
+Copy this prompt and paste it into your AI agent:
+
+```text
+Install and set up HideKit on this Mac from https://github.com/yashwanth941v/hidekit.
+
+Clone the repo and follow AGENTS.md. Install any missing requirements (Xcode Command Line Tools and Karabiner-Elements), run ./install.sh --karabiner and ./verify.sh, and fix any failures. Then tell me which macOS permission prompts I need to approve and walk me through testing Command+H and Option+Z. Do everything that can be automated; only stop and ask me when macOS needs my click or password.
+```
+
+### Manually
 
 ```sh
 git clone https://github.com/yashwanth941v/hidekit.git
