@@ -16,7 +16,8 @@ usage() {
     print "  --standalone  Install HideKit.app as an invisible Option+Z LoginAgent."
     print "                No Karabiner rules are installed. This is the default when"
     print "                Karabiner-Elements is absent."
-    print "  --app-only    Install HideKit.app only. Used by the karabiner-config repo."
+    print "  --app-only    Install HideKit.app only, without editing Karabiner rules"
+    print "                or installing a LoginAgent."
 }
 
 MODE=auto

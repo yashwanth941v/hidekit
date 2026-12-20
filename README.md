@@ -53,8 +53,12 @@ karabiner-config/verify.sh
 ```
 
 Install Karabiner-Elements first (`brew install --cask karabiner-elements`).
-The result is 12 Karabiner rules (Command+H, Option+Z, Finder Command+Q, Safari
-shortcuts, Hyper Key, Fn tap, backlight) and no background HideKit process.
+This repo owns HideKit.app and its Command+H / Option+Z rules; the
+`karabiner-config/install.sh` step calls this repo's `install.sh --karabiner`
+automatically after installing its own 10 rules, so running the
+`mac-hide-tools` install step first is optional. The result is 12 Karabiner
+rules (Command+H, Option+Z, Finder Command+Q, Safari shortcuts, Hyper Key, Fn
+tap, backlight) and no background HideKit process.
 
 ## Requirements
 
@@ -79,7 +83,7 @@ mode automatically unless you pass one:
 | --- | --- | --- |
 | `--karabiner` | Recommended / default when Karabiner is present | Installs `HideKit.app`, adds Command+H and Option+Z rules to `~/.config/karabiner/karabiner.json`, removes any standalone LoginAgent. No HideKit process runs in the background. |
 | `--standalone` | Default when Karabiner is absent | Installs `HideKit.app`, removes HideKit's Karabiner rules, and loads `~/Library/LaunchAgents/com.yashwanth.hidekit.plist` as an invisible Option+Z listener. |
-| `--app-only` | Used by `karabiner-config` | Installs `HideKit.app` and removes legacy HideAll leftovers, without editing Karabiner rules or installing a LoginAgent. |
+| `--app-only` | Standalone app install | Installs `HideKit.app` and removes legacy HideAll leftovers, without editing Karabiner rules or installing a LoginAgent. |
 | no flag | Auto | `--karabiner` if Karabiner-Elements or `karabiner.json` exists, otherwise `--standalone`. |
 
 In every mode the installer stops and removes the legacy `HideAll.app`,
@@ -124,9 +128,11 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
     shell. The Karabiner Command+H rule simply runs `HideKit hide-front` for
     every app, with no `osascript` in the hot path.
 - `hide-all` (one-shot):
-  - Closes every Finder window when Finder has open windows (AppleScript/Finder
+  - unhides Finder if needed, activates it, and waits briefly until Finder is
+    frontmost (closing windows or hiding other apps before Finder is active
+    can be silently dropped by macOS),
+  - closes every Finder window when Finder has open windows (AppleScript/Finder
     Automation),
-  - unhides and activates Finder,
   - hides every other regular app with `NSRunningApplication.hide`.
 - `daemon` (standalone mode only): registers a Carbon global hotkey for
   Option+Z as an `.accessory` app (`LSUIElement`) and calls `hide-all` when

@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.2"
+private let hideKitVersion = "2.1.3"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -111,14 +111,29 @@ private enum HideActions {
             return
         }
 
-        if finderHasOpenWindows(pid: finder.processIdentifier) {
-            closeFinderWindows(pid: finder.processIdentifier)
-        }
-
+        // Show and focus Finder first. Closing Finder's windows while Finder is
+        // hidden, or asking other apps to hide before Finder is active, can be
+        // silently dropped by macOS (the apps then stay visible and the Finder
+        // window stays open). Wait briefly for Finder to come forward, then
+        // close its windows and hide every other regular app.
         if finder.isHidden {
             finder.unhide()
         }
         finder.activate(options: [])
+        let activationDeadline = Date().addingTimeInterval(0.4)
+        while (finder.isHidden
+            || workspace.frontmostApplication?.bundleIdentifier != finderBundleID)
+            && activationDeadline.timeIntervalSinceNow > 0
+        {
+            RunLoop.current.run(
+                mode: .default,
+                before: Date().addingTimeInterval(0.001)
+            )
+        }
+
+        if finderHasOpenWindows(pid: finder.processIdentifier) {
+            closeFinderWindows(pid: finder.processIdentifier)
+        }
 
         for app in workspace.runningApplications {
             guard app.activationPolicy == .regular else { continue }

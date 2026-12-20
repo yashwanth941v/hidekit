@@ -90,8 +90,11 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
 
 4. Optional but recommended for the full custom keyboard setup: install the
    companion [karabiner-config](https://github.com/yashwanth941v/karabiner-config)
-   repo. It restores all 12 rules (Command+H, Option+Z, Finder Command+Q, Safari
-   shortcuts, Hyper Key, Fn tap, backlight) and scripts:
+   repo. It restores the 10 custom rules (Finder Command+Q, Safari shortcuts,
+   Hyper Key, Fn tap, backlight) and scripts, then invokes this repo's
+   `install.sh --karabiner` to install HideKit.app and add its Command+H and
+   Option+Z rules (12 rules total). It clones mac-hide-tools from GitHub, or
+   uses `MAC_HIDE_TOOLS_DIR` when set to a local checkout:
 
    ```sh
    cd ..
@@ -102,11 +105,11 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
 
    Important: `karabiner-config/install.sh` **replaces**
    `~/.config/karabiner/karabiner.json` after backing it up to
-   `karabiner.json.bak-before-karabiner-config-<timestamp>`. Tell the user if
-   the machine has existing personal rules not from this setup. If HideKit is
-   missing, that installer clones mac-hide-tools and runs
-   `install.sh --app-only` automatically; it also removes any standalone HideKit
-   or HideAll LoginAgent so Option+Z is handled only by Karabiner.
+   `karabiner.json.bak-before-karabiner-config-<timestamp>`, then HideKit's
+   rules are added by this repo's installer (which makes its own backup). Tell
+   the user if the machine has existing personal rules not from this setup.
+   The HideKit installer also removes any standalone HideKit or HideAll
+   LoginAgent so Option+Z is handled only by Karabiner.
 
 5. Verify automated installation state:
 
@@ -119,8 +122,8 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
    HideAll is gone, and either the Karabiner rules invoke HideKit (Command+H
    directly, Option+Z via `open`) with no LoginAgent/process, or standalone
    LoginAgent state is valid.
-   `karabiner-config/verify.sh` checks all 12 rules, Fn keys, script paths, and
-   HideKit executable.
+   `karabiner-config/verify.sh` checks its 10 custom rules, Fn keys, and script
+   paths; HideKit's app and rules remain verified by `mac-hide-tools/verify.sh`.
 
 6. Tell the user about the manual permission steps that scripts cannot approve:
 
@@ -179,7 +182,8 @@ Karabiner rules would both handle Option+Z.
 - `verify.sh` fails on standalone LaunchAgent: re-run `./install.sh --standalone`
   and inspect `launchctl print gui/$(id -u)/com.yashwanth.hidekit`.
 - `error: could not clone ... mac-hide-tools` during karabiner-config install:
-  check network access, or install mac-hide-tools first, then re-run.
+  check network access, or set `MAC_HIDE_TOOLS_DIR` to a local mac-hide-tools
+  checkout, then re-run.
 - If shortcuts do not respond after verification passes, confirm
   Karabiner-Elements is running, has Input Monitoring permission, and restart it
   once to reload the config. If Option+Z hides apps but does not close Finder
