@@ -164,7 +164,11 @@ for manipulator in rule.get("manipulators", []):
     non_finder_condition = conditions.get("frontmost_application_unless")
     to_events = [event for event in (manipulator.get("to") or []) if isinstance(event, dict)]
     if isinstance(finder_condition, dict) and "^com\\.apple\\.finder$" in (finder_condition.get("bundle_identifiers") or []):
+        app_path = str(Path(binary).parent.parent.parent)
         expected_hide = f"{shlex.quote(binary)} hide-front"
+        expected_close = (
+            f"else /usr/bin/open -g -n -a {shlex.quote(app_path)} --args hide-all; fi"
+        )
         for event in to_events:
             command = event.get("shell_command")
             if not isinstance(command, str):
@@ -174,10 +178,13 @@ for manipulator in rule.get("manipulators", []):
                 'and visible is true and name is not "Finder")' in command
             )
             hides_when_other_visible = f"then {expected_hide}; else " in command
-            closes_windows_when_last = (
-                'keystroke "w" using {command down, option down}' in command
-            )
-            if checks_visible and hides_when_other_visible and closes_windows_when_last:
+            closes_windows_when_last = expected_close in command
+            if (
+                checks_visible
+                and hides_when_other_visible
+                and closes_windows_when_last
+                and "keystroke" not in command
+            ):
                 finder_branch = True
     if isinstance(non_finder_condition, dict) and "^com\\.apple\\.finder$" in (non_finder_condition.get("bundle_identifiers") or []):
         for event in to_events:
@@ -281,11 +288,10 @@ fi
 
 print ""
 print "Manual permission checks (macOS does not expose these to scripts):"
-print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
-print "  - Option+Z needs Finder Automation approved for HideKit."
 if [[ "$mode" == "karabiner" ]]; then
-    print "  - Finder Command+H needs karabiner_console_user_server to control System Events."
+    print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
 fi
+print "  - Option+Z needs Finder Automation approved for HideKit."
 
 if [[ "$fail" -ne 0 ]]; then
     print -u2 ""

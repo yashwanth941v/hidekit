@@ -130,9 +130,9 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      appears and Finder windows do not close, enable Finder for HideKit in
      System Settings > Privacy & Security > Automation.
    - Allow `karabiner_console_user_server` to control **System Events** when
-     macOS prompts (required by the Finder Command+Q and Finder Command+H rules
-     in karabiner-config). If dismissed, enable it in System Settings > Privacy
-     & Security > Automation.
+     macOS prompts (used by the Finder Command+Q rule and the Finder Command+H
+     visibility check in karabiner-config). If dismissed, enable it in System
+     Settings > Privacy & Security > Automation.
 
 7. Smoke tests:
 
@@ -140,8 +140,8 @@ runbook; for HideKit alone, stop after step 3 and step 5 for this repo.
      app, Finder becomes visible and frontmost.
    - **Command+H** with Finder frontmost and another app visible hides Finder
      normally (its windows stay open). When Finder is the last visible app,
-     Command+H sends Command+Option+W to close all Finder windows and Finder
-     stays as the shell.
+     Command+H closes all Finder windows via HideKit's Finder Automation and
+     Finder stays as the shell.
    - **Option+Z** with a Finder window open closes Finder windows, shows Finder,
      and hides other apps.
    - If karabiner-config was installed: Finder Command+Q closes Finder windows,

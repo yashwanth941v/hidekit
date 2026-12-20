@@ -98,8 +98,8 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
    Security > Automation for HideKit.
 3. Press **Command+H** to hide the frontmost app. In Finder it hides Finder when
    another app is visible; if Finder is the last visible app it closes all
-   Finder windows instead (this uses the existing `karabiner_console_user_server`
-   System Events permission; allow it when macOS asks).
+   Finder windows through `HideKit hide-all` using HideKit's approved Finder
+   Automation permission, and Finder stays as the desktop shell.
 
 ## How it works
 
@@ -122,8 +122,10 @@ HideKit's two rules instead of duplicating them and leaves all other rules alone
   rule checks whether another visible regular app exists. If yes, it runs
   `HideKit hide-front` (normal hide behavior: Finder hides and its windows stay
   open for when Finder returns). If no, Finder is the last visible app and macOS
-  refuses to hide it, so the rule uses System Events to send Command+Option+W
-  and close all Finder windows, leaving Finder visible as the desktop shell.
+  refuses to hide it, so the rule launches `HideKit hide-all` through
+  LaunchServices (`open -g -n -a ... --args hide-all`), which closes all Finder
+  windows via HideKit's Finder Automation permission and leaves Finder visible
+  as the desktop shell.
 - `hide-all` (one-shot):
   - Closes every Finder window when Finder has open windows (AppleScript/Finder
     Automation),

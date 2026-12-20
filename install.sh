@@ -157,8 +157,8 @@ case "$MODE" in
         print "  3. Command+H hides the frontmost app. Option+Z closes Finder windows and hides"
         print "     all other apps."
         print "  4. In Finder, Command+H hides Finder when another app is visible; when"
-        print "     Finder is the last visible app it closes all Finder windows. Approve"
-        print "     karabiner_console_user_server control of System Events if macOS asks."
+        print "     Finder is the last visible app it closes all Finder windows (Finder"
+        print "     stays visible as the desktop)."
         ;;
     standalone)
         print "Mode: standalone (Option+Z via an invisible LoginAgent; no Dock or menu bar icon)"

@@ -8,7 +8,7 @@ Command+H rule branches:
 - Finder is frontmost and another visible regular app exists: run
   `HideKit hide-front` (normal hide behavior for Finder).
 - Finder is frontmost and is the last visible app: macOS will not hide Finder,
-  so close all Finder windows via System Events (Command+Option+W).
+  so launch `HideKit hide-all` via LaunchServices to close all Finder windows.
 - Any other app is frontmost: run `HideKit hide-front`, which handles Finder as
   the fallback app when hiding the last visible app.
 """
@@ -71,15 +71,18 @@ def finder_cmd_h_command(binary: Path) -> str:
 
     If another visible regular app exists, use normal Command+H behavior and
     hide Finder. If Finder is the last visible app, macOS will not hide it, so
-    close all Finder windows like the Finder Command+Q rule instead.
+    close all Finder windows like the Finder Command+Q rule instead. That runs
+    HideKit hide-all through LaunchServices so HideKit's existing Finder
+    Automation permission handles the window closing without needing System
+    Events keystroke permission for Karabiner.
     """
+    app = app_bundle(binary)
     return (
         "if [ \"$(/usr/bin/osascript -e 'tell application \"System Events\" to "
         "count (every application process whose background only is false and "
         "visible is true and name is not \"Finder\")')\" -gt 0 ]; then "
         f"{shlex.quote(str(binary))} hide-front; "
-        "else /usr/bin/osascript -e 'tell application \"System Events\" to "
-        "keystroke \"w\" using {command down, option down}'; fi"
+        f"else /usr/bin/open -g -n -a {shlex.quote(str(app))} --args hide-all; fi"
     )
 
 
