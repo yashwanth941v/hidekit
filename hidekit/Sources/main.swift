@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.6"
+private let hideKitVersion = "2.1.7"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -25,6 +25,7 @@ private enum HideActions {
 
     private static func waitUntil(
         timeout: TimeInterval,
+        interval: TimeInterval = 0.001,
         _ condition: () -> Bool
     ) -> Bool {
         if condition() { return true }
@@ -32,11 +33,27 @@ private enum HideActions {
         while deadline.timeIntervalSinceNow > 0 {
             RunLoop.current.run(
                 mode: .default,
-                before: Date().addingTimeInterval(0.001)
+                before: Date().addingTimeInterval(interval)
             )
             if condition() { return true }
         }
         return condition()
+    }
+
+    private static func waitForHidden(
+        _ pending: inout [NSRunningApplication],
+        timeout: TimeInterval
+    ) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            pending = pending.filter { !$0.isHidden }
+            if pending.isEmpty { return true }
+            if Date() >= deadline { return false }
+            RunLoop.current.run(
+                mode: .default,
+                before: Date().addingTimeInterval(0.001)
+            )
+        }
     }
 
     private static func hideApp(_ app: NSRunningApplication) -> Bool {
@@ -55,6 +72,29 @@ private enum HideActions {
             }
         }
         failureLog("HideKit: could not hide \(name)")
+        return false
+    }
+
+    /// Apps were already sent `hide()` together before Finder window cleanup,
+    /// so wait for them once as a group and retry only the ones still visible.
+    private static func finishHidingApps(_ apps: [NSRunningApplication]) -> Bool {
+        var pending = apps.filter { !$0.isHidden }
+        guard !pending.isEmpty else { return true }
+
+        if waitForHidden(&pending, timeout: 0.15) { return true }
+        RunLoop.current.run(
+            mode: .default,
+            before: Date().addingTimeInterval(0.01)
+        )
+        for app in pending {
+            _ = app.hide()
+        }
+        if waitForHidden(&pending, timeout: 0.25) { return true }
+
+        for app in pending {
+            let name = app.localizedName ?? app.bundleIdentifier ?? "app"
+            failureLog("HideKit: could not hide \(name)")
+        }
         return false
     }
 
@@ -163,6 +203,7 @@ private enum HideActions {
             !finder.isHidden
                 && workspace.frontmostApplication?.bundleIdentifier == finderBundleID
         }
+        if isActive() { return true }
         for attempt in 0..<2 {
             if finder.isHidden {
                 finder.unhide()
@@ -198,6 +239,19 @@ private enum HideActions {
             return false
         }
 
+        // Send hide requests to every other regular app at once, instead of
+        // waiting on them one after another. Their hide animations run while
+        // Finder's windows are being closed below.
+        let appsToHide = workspace.runningApplications.filter { app in
+            app.activationPolicy == .regular
+                && app.bundleIdentifier != finderBundleID
+                && app.processIdentifier != finder.processIdentifier
+                && !app.isHidden
+        }
+        for app in appsToHide {
+            _ = app.hide()
+        }
+
         var success = true
         if finderHasOpenWindows(pid: finder.processIdentifier) {
             if !closeFinderWindows(pid: finder.processIdentifier) {
@@ -205,14 +259,8 @@ private enum HideActions {
             }
         }
 
-        for app in workspace.runningApplications {
-            guard app.activationPolicy == .regular else { continue }
-            guard app.bundleIdentifier != finderBundleID else { continue }
-            if !app.isHidden {
-                if !hideApp(app) {
-                    success = false
-                }
-            }
+        if !finishHidingApps(appsToHide) {
+            success = false
         }
 
         let elapsed = (CFAbsoluteTimeGetCurrent() - start) * 1000
@@ -252,7 +300,7 @@ private enum HideActions {
                 ))
             } else {
                 debugLog(String(format: "closed Finder windows in %.2fms", elapsed))
-                if waitUntil(timeout: 0.15, { !finderHasOpenWindows(pid: pid) }) {
+                if waitUntil(timeout: 0.15, interval: 0.005, { !finderHasOpenWindows(pid: pid) }) {
                     return true
                 }
                 failureLog("HideKit: Finder windows are still open after close attempt \(attempt + 1)")
