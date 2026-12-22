@@ -30,9 +30,25 @@ Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts
 
 - macOS 14 or newer. This repo does not support Windows or Linux.
 - Xcode Command Line Tools (`swiftc`, `python3`, `codesign`; plus `git` to
-  clone this repo).
+  clone this repo). Full Xcode is optional: when `actool` is available the
+  build compiles `hidekit/Resources/AppIcon.icon` for the Liquid Glass icon
+  variants; otherwise it uses the checked-in `hidekit/Resources/AppIcon.icns`.
 - Karabiner-Elements for Command+H and for the recommended no-process setup.
   Without it, `--standalone` provides Option+Q only.
+
+## Icon
+
+Keep the app icon simple and made from SF Symbols rendered as PNGs, with no
+custom SVG artwork. The palette is monochromatic and neutral: a graphite
+background gradient (lighter in light appearance, deeper in dark appearance)
+under a white `circle.fill` dot. The foreground glyph is a `glass: true` layer
+in the Icon Composer document
+(`hidekit/Resources/AppIcon.icon/icon.json`), with `refractivity` enabled so
+macOS renders real Liquid Glass for light, dark, tinted, and clear
+appearances. `build.sh` copies both `AppIcon.icns` and
+`Assets.car` into the bundle; refresh `hidekit/Resources/AppIcon.icns` when the
+Icon Composer document changes so command-line-tools-only builds still have an
+icon.
 
 ## Agent install procedure
 

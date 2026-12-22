@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import Dispatch
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.8"
+private let hideKitVersion = "2.1.9"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {

@@ -8,9 +8,9 @@ HideKit handles that last-app case: Command+H hides the app even when it is
 the only one open. It also adds Option+Q, which hides every other app and
 closes Finder windows, leaving Finder in front and your desktop clear.
 
-HideKit is a small native Swift app. The installed bundle is about 136 KB,
-with no Electron, no runtime to manage, no Dock icon, no menu bar item, and no
-window. In the Karabiner-Elements setup it does not run in the background: a
+HideKit is a small native Swift app. The installed bundle is about 1.8 MB,
+most of it the compiled Liquid Glass icon, with no Electron, no runtime to
+manage, no Dock icon, no menu bar item, and no window. In the Karabiner-Elements setup it does not run in the background: a
 shortcut runs the binary, it talks directly to macOS's window APIs, and exits
 in milliseconds. Shortcuts feel native and there is no idle CPU or memory use.
 
@@ -137,10 +137,14 @@ recommended because no HideKit process stays running.
 
 ## Footprint
 
-- Installed app: about 136 KB on disk for `HideKit.app`, including the signed
-  native Swift binary.
+- Installed app: about 1.8 MB on disk for `HideKit.app`, including the signed
+  native Swift binary (about 130 KB) and the compiled Liquid Glass icon assets
+  (about 1.5 MB).
 - Source: one Swift file for the app plus a few small shell and Python scripts;
-  the tracked repo is under 100 KB excluding git history.
+  the tracked repo is about 230 KB excluding git history, mostly icon assets.
+- Icon: a single white SF Symbol (`circle.fill`) dot in a glass layer on a
+  neutral graphite background, with separate light and dark gradient values
+  and no custom SVG artwork.
 - Karabiner changes: two rules, about 1 KB of JSON added to `karabiner.json`.
 - Background activity: none in Karabiner mode; no idle CPU or memory use.
 
