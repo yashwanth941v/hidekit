@@ -1,37 +1,36 @@
 # HideKit
 
-One tiny native macOS app bundle that fixes two window-hiding annoyances:
+Press Command+H and the app in front of you goes away, even when it is the
+last app open. That is the annoyance HideKit was built to fix: macOS refuses
+to hide the final visible app, and HideKit makes it behave.
 
-| Shortcut | Action |
+Option+Z is the bonus. One press clears your desktop: Finder comes forward
+with no windows and every other app disappears.
+
+HideKit is invisible: no Dock icon, no menu bar icon, nothing to launch or
+manage. In the recommended setup no HideKit process runs in the background at
+all. It wakes up for a few milliseconds when you press a shortcut, does its
+job, and exits, costing you nothing between presses.
+
+The recommended setup uses
+[Karabiner-Elements](https://karabiner-elements.pqrs.org) to map the
+shortcuts, so Karabiner-Elements is required for Command+H and recommended for
+Option+Z. Without it, HideKit can still handle Option+Z on its own (see
+[Standalone mode](#standalone-mode)).
+
+## Shortcuts
+
+| Key | What it does |
 | --- | --- |
-| **Command + H** | Hides the app you are in, even if it is the only app open. If Finder has windows open, they are revealed once the app hides; press Command+H again in Finder (or Option+Z) to close them. In Finder: hides Finder normally if another app is open; if Finder is the only app left, closes all Finder windows instead. |
-| **Option + Z** | Closes all Finder windows, brings Finder forward, and hides every other app. |
-
-HideKit is not a menu bar app. In the recommended Karabiner-Elements setup it
-is not a background app at all: `HideKit.app` is a small signed app bundle whose
-native executable is invoked on demand by Karabiner, runs for a few
-milliseconds, and exits. No Dock icon, no menu bar item, no idle process.
-Command+H calls `HideKit hide-front` directly; Option+Z asks LaunchServices to
-run `HideKit hide-all` via `open -g -n -a HideKit.app --args hide-all`, which
-lets macOS attribute the Finder Automation request to HideKit itself instead of
-to Karabiner's background helper.
-
-For Macs without Karabiner-Elements, HideKit can still handle Option+Z on its
-own. That works because Karabiner is only a key remapper; it is not required
-for an app to listen for a shortcut. In standalone mode a LoginAgent starts
-HideKit at login as an invisible background app (`LSUIElement`, so no Dock icon
-or menu bar icon), and HideKit registers Option+Z as a global hotkey with
-macOS itself. This mode only provides Option+Z; Command+H is macOS's own
-per-app shortcut and cannot be replaced globally without a remapper like
-Karabiner. Karabiner mode is recommended because no HideKit process stays
-running.
+| **Command+H** | Hides the app you are in, even if it is the only one open. |
+| **Option+Z** | Closes Finder windows, brings Finder forward, and hides every other app. |
 
 ## Requirements
 
 - macOS 14 or newer (tested on macOS 27.3)
 - Xcode Command Line Tools: `xcode-select --install`
-- [Karabiner-Elements](https://karabiner-elements.pqrs.org) for the recommended
-  setup and for Command+H: `brew install --cask karabiner-elements`
+- [Karabiner-Elements](https://karabiner-elements.pqrs.org) for Command+H and
+  the recommended setup: `brew install --cask karabiner-elements`
 
 ## Install
 
@@ -85,60 +84,83 @@ when prompted.
    **HideKit** may control **Finder**; click **OK**. If no prompt appears but
    Finder windows do not close, enable Finder under System Settings > Privacy &
    Security > Automation for HideKit.
-3. Press **Command+H** to test. It hides the app you are looking at. If Finder
-   has windows open, they are revealed once the app hides; press **Command+H**
-   again while Finder is frontmost (or press **Option+Z**) to close them. In
-   Finder, it hides Finder normally if another app is visible; if Finder is the
-   only app left, it closes all Finder windows instead.
+3. Press **Command+H** to test. If Finder windows appear when you hide the last
+   app, press **Command+H** again in Finder (or press **Option+Z**) to close
+   them.
 
-## How it works
+## Technical details
+
+### How it works
 
 `hidekit/Sources/main.swift` is one Swift file compiled into
-`HideKit.app/Contents/MacOS/HideKit`. It has three subcommands:
+`HideKit.app/Contents/MacOS/HideKit`. In Karabiner mode no HideKit process
+stays running: Karabiner invokes the executable for each keypress and it exits
+after a few milliseconds. There is no Dock icon, no menu bar item, no
+LoginAgent, and no idle CPU or memory use.
 
-- `hide-front` (one-shot):
+Karabiner-Elements maps `command + h` to
+`/Applications/HideKit.app/Contents/MacOS/HideKit hide-front` and
+`option + z` to
+`/usr/bin/open -g -n -a /Applications/HideKit.app --args hide-all`, with repeat
+disabled, so holding either shortcut does not spawn helpers repeatedly.
+Option+Z goes through LaunchServices (`open -g -n -a ...`) so macOS attributes
+the Finder Automation request to HideKit itself instead of Karabiner's
+background helper. Command+H calls `HideKit hide-front` directly, with no
+`osascript` in the hot path. If `/Applications` is not writable, the installer
+uses `~/Applications`; all paths are shell-quoted by the installer.
+
+### Subcommands
+
+- `hide-front` (one-shot, used by Command+H):
   - Finds the frontmost app with `NSWorkspace`.
   - Exits immediately if it is not a regular app (for example Raycast, Alfred,
     or another launcher/menu bar utility). The Karabiner rule also excludes
     common launcher bundle IDs so Command+H reaches them instead of being
     swallowed.
-  - If Finder is visible (or not running), calls `NSRunningApplication.hide` on
-    the front app.
+  - If Finder is visible (or not running), hides the front app with
+    `NSRunningApplication.hide`.
   - If Finder is hidden and the front app is the only visible regular app, it
-    unhides Finder without activating it, waits a few milliseconds for Finder to
-    report visible, then hides the front app. This avoids the macOS behavior
-    where the last visible app refuses to hide, which is what leaves a
-    placeholder app in the menu bar and Dock.
-  - If Finder itself is frontmost, it checks `NSWorkspace.runningApplications`
+    unhides Finder without activating it, waits briefly for Finder to report
+    visible, then hides the front app. This avoids the macOS behavior where the
+    last visible app refuses to hide and leaves a placeholder app in the menu
+    bar and Dock.
+  - If Finder is frontmost, it checks `NSWorkspace.runningApplications`
     natively: when another visible regular app can take focus it hides Finder
     normally (windows stay open). When Finder is the last visible app, macOS
     refuses to hide it, so it launches `HideKit hide-all` through LaunchServices
-    (`open -g -n -a ... --args hide-all`) to close all Finder windows with
-    HideKit's Finder Automation permission and leaves Finder as the desktop
-    shell. The Karabiner Command+H rule simply runs `HideKit hide-front` for
-    every app, with no `osascript` in the hot path.
-- `hide-all` (one-shot):
+    to close all Finder windows with HideKit's Finder Automation permission and
+    leaves Finder as the desktop shell.
+- `hide-all` (one-shot, used by Option+Z and the Finder edge case):
   - unhides Finder if needed, activates it, and waits briefly until Finder is
-    frontmost (closing windows or hiding other apps before Finder is active
-    can be silently dropped by macOS),
-  - closes every Finder window when Finder has open windows (AppleScript/Finder
-    Automation),
+    frontmost (closing windows or hiding other apps before Finder is active can
+    be silently dropped by macOS),
+  - closes every Finder window when Finder has open windows
+    (AppleScript/Finder Automation),
   - hides every other regular app with `NSRunningApplication.hide`.
 - `daemon` (standalone mode only): registers a Carbon global hotkey for
   Option+Z as an `.accessory` app (`LSUIElement`) and calls `hide-all` when
   pressed. The LoginAgent passes `daemon` explicitly.
 
-Karabiner-Elements maps `command + h` to
-`/Applications/HideKit.app/Contents/MacOS/HideKit hide-front` and
-`option + z` to
-`/usr/bin/open -g -n -a /Applications/HideKit.app --args hide-all`, with
-repeat disabled. Holding either shortcut does not spawn helpers repeatedly. If
-`/Applications` is not writable, the installer uses `~/Applications`; all paths
-are shell-quoted by the installer.
+### Edge cases
 
-Set `HIDEKIT_DEBUG=1` in the environment to print timing and Finder Automation
-errors to stderr. `hide-front` and `hide-all` check the outcome, retry once,
-and exit nonzero if the action still failed.
+- Hiding the last open app reveals Finder with its windows; press Command+H
+  again in Finder (or Option+Z) to close them.
+- In Finder, Command+H hides Finder normally when another app is visible
+  (windows stay open). When Finder is the only app left, it closes all Finder
+  windows instead.
+- Launchers and menu bar utilities keep their own Command+H.
+- `hide-front` and `hide-all` check the outcome, retry once, and exit nonzero
+  if the action still failed. Set `HIDEKIT_DEBUG=1` to print timing and Finder
+  Automation errors to stderr.
+
+### Standalone mode
+
+For Macs without Karabiner-Elements, `./install.sh --standalone` installs the
+same app as an invisible LoginAgent that starts at login, registers Option+Z
+as a global hotkey with macOS, and hides itself from the Dock and menu bar
+(`LSUIElement`). It only provides Option+Z; Command+H is macOS's own per-app
+shortcut and cannot be changed globally without a remapper like Karabiner.
+Karabiner mode is recommended because no HideKit process stays running.
 
 ## Verify
 
