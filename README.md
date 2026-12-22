@@ -1,22 +1,18 @@
 # HideKit
 
-Press Command+H and the app in front of you goes away, even when it is the
-last app open. That is the annoyance HideKit was built to fix: macOS refuses
-to hide the final visible app, and HideKit makes it behave.
+HideKit makes Command+H hide the app you are in, even when it is the last app
+open. It also adds Option+Z, which closes Finder windows, brings Finder
+forward, and hides every other app.
 
-Option+Z is the bonus. One press clears your desktop: Finder comes forward
-with no windows and every other app disappears.
+HideKit has no Dock icon, no menu bar icon, and no window. In the
+Karabiner-Elements setup it does not stay running in the background: it starts
+when you press a shortcut, finishes in a few milliseconds, and exits, so it is
+not using CPU or memory the rest of the time.
 
-HideKit is invisible: no Dock icon, no menu bar icon, nothing to launch or
-manage. In the recommended setup no HideKit process runs in the background at
-all. It wakes up for a few milliseconds when you press a shortcut, does its
-job, and exits, costing you nothing between presses.
-
-The recommended setup uses
-[Karabiner-Elements](https://karabiner-elements.pqrs.org) to map the
-shortcuts, so Karabiner-Elements is required for Command+H and recommended for
-Option+Z. Without it, HideKit can still handle Option+Z on its own (see
-[Standalone mode](#standalone-mode)).
+Command+H requires
+[Karabiner-Elements](https://karabiner-elements.pqrs.org), and the recommended
+Option+Z setup uses it too. Without it, HideKit can still handle Option+Z by
+itself (see [Standalone mode](#standalone-mode)).
 
 ## Shortcuts
 
