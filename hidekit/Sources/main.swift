@@ -1,8 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
+import Dispatch
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.7"
+private let hideKitVersion = "2.1.8"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -15,8 +16,9 @@ private func failureLog(_ message: @autoclosure () -> String) {
 }
 
 private enum HideActions {
+    private static let closeFinderWindowsSource = "tell application \"Finder\" to close every window"
     private static let closeFinderWindowsScript = NSAppleScript(
-        source: "tell application \"Finder\" to close every window"
+        source: closeFinderWindowsSource
     )
 
     static func prepare() {
@@ -230,6 +232,19 @@ private enum HideActions {
             return false
         }
 
+        // Compiling the AppleScript can take tens of milliseconds the first
+        // time in a fresh process. Warm the compiler on a background thread
+        // while Finder is being activated so closing windows isn't delayed.
+        let scriptWarmupDone = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            if finderHasOpenWindows(pid: finder.processIdentifier) {
+                let warmup = NSAppleScript(source: closeFinderWindowsSource)
+                var error: NSDictionary?
+                _ = warmup?.compileAndReturnError(&error)
+            }
+            scriptWarmupDone.signal()
+        }
+
         // Show and focus Finder first. Closing Finder's windows while Finder is
         // hidden, or asking other apps to hide before Finder is active, can be
         // silently dropped by macOS (the apps then stay visible and the Finder
@@ -254,7 +269,7 @@ private enum HideActions {
 
         var success = true
         if finderHasOpenWindows(pid: finder.processIdentifier) {
-            if !closeFinderWindows(pid: finder.processIdentifier) {
+            if !closeFinderWindows(pid: finder.processIdentifier, warmupDone: scriptWarmupDone) {
                 success = false
             }
         }
@@ -286,7 +301,12 @@ private enum HideActions {
         }
     }
 
-    private static func closeFinderWindows(pid: pid_t) -> Bool {
+    private static func closeFinderWindows(
+        pid: pid_t,
+        warmupDone: DispatchSemaphore? = nil
+    ) -> Bool {
+        // Wait for the background compile warmup before touching the script.
+        warmupDone?.wait()
         for attempt in 0..<2 {
             let start = CFAbsoluteTimeGetCurrent()
             var error: NSDictionary?
@@ -379,7 +399,7 @@ private func printUsage() {
 
     Usage:
       HideKit hide-front              Hide the frontmost app, even the last visible app
-      HideKit hide-all                Close Finder windows, bring Finder forward, hide other apps
+      HideKit hide-all                Hide all other apps and close Finder windows
       HideKit daemon                  Run as an invisible Option+Q listener (no Dock or menu bar icon)
       HideKit --version               Print version
       HideKit --help                  Print this help

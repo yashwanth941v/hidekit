@@ -14,12 +14,11 @@ Install **HideKit**, one native app bundle/CLI, and wire window-hiding shortcuts
   LaunchServices to close all Finder windows like Finder Command+Q. Non-regular
   apps (launchers and menu bar utilities) are skipped by HideKit and excluded
   from the Karabiner rule so Command+H reaches them.
-- **Option+Q** closes Finder windows, brings Finder forward, and hides all other
-  apps via a Karabiner-Elements rule that launches `HideKit hide-all` through
-  LaunchServices (`/usr/bin/open -g -n -a /Applications/HideKit.app --args
-  hide-all`) as a one-shot command. LaunchServices launch is what makes macOS
-  attribute Finder Automation to HideKit itself, so Karabiner's background
-  helper does not need Finder Automation permission.
+- **Option+Q** hides every other app and closes Finder windows, leaving Finder
+  in front. Karabiner-Elements launches `HideKit hide-all` as a one-shot
+  command through LaunchServices (`/usr/bin/open -g -n -a
+  /Applications/HideKit.app --args hide-all`), which makes macOS attribute
+  Finder Automation to HideKit itself instead of Karabiner's background helper.
 - In Karabiner mode **no HideKit process stays running**: no Dock icon, no menu
   bar item, no LoginAgent. Karabiner launches the helper per keypress.
 - For Macs without Karabiner, `--standalone` installs the same app as an
@@ -123,8 +122,8 @@ Run these steps in order from a shell on the target Mac.
      normally (its windows stay open). When Finder is the last visible app,
      Command+H closes all Finder windows via HideKit's Finder Automation and
      Finder stays as the shell.
-   - **Option+Q** with a Finder window open closes Finder windows, shows Finder,
-     and hides other apps.
+   - **Option+Q** hides every other app and closes Finder windows, leaving
+     Finder in front.
 
 ## Switching modes
 

@@ -5,13 +5,14 @@ open. With nothing else to switch to, the shortcut often does nothing, or a
 Finder window comes up instead.
 
 HideKit handles that last-app case: Command+H hides the app even when it is
-the only one open. It also adds Option+Q, which closes Finder windows, brings
-Finder forward, and hides every other app.
+the only one open. It also adds Option+Q, which hides every other app and
+closes Finder windows, leaving Finder in front and your desktop clear.
 
-HideKit has no Dock icon, no menu bar icon, and no window. In the
-Karabiner-Elements setup it does not stay running in the background: it starts
-when you press a shortcut, finishes in a few milliseconds, and exits, so it is
-not using CPU or memory the rest of the time.
+HideKit is a small native Swift app. The installed bundle is about 136 KB,
+with no Electron, no runtime to manage, no Dock icon, no menu bar item, and no
+window. In the Karabiner-Elements setup it does not run in the background: a
+shortcut runs the binary, it talks directly to macOS's window APIs, and exits
+in milliseconds. Shortcuts feel native and there is no idle CPU or memory use.
 
 Command+H requires
 [Karabiner-Elements](https://karabiner-elements.pqrs.org), and the recommended
@@ -23,7 +24,7 @@ itself (see [How it works](#how-it-works)).
 | Key | What it does |
 | --- | --- |
 | **Command+H** | Hides the app you are in, even if it is the only one open. |
-| **Option+Q** | Closes Finder windows, brings Finder forward, and hides every other app. |
+| **Option+Q** | Hides every other app and closes Finder windows, leaving Finder in front. |
 
 ## Requirements
 
@@ -119,11 +120,12 @@ again in Finder or Option+Q closes them.
 
 `hide-all` unhides Finder if needed, activates it, and waits until it is
 frontmost, because macOS can silently drop Finder window closes or app hides
-issued before Finder is active. It then closes every Finder window through
-Finder Automation and hides every other regular app with
-`NSRunningApplication.hide`. Both commands check the outcome, retry once, and
-exit nonzero if the action still failed. Setting `HIDEKIT_DEBUG=1` prints
-timing and Finder Automation errors to stderr.
+issued before Finder is active. It then sends hide requests to every other
+regular app at once while closing every Finder window through Finder
+Automation; the AppleScript compiler is warmed in the background during Finder
+activation so closing windows starts without a compile pause. Both commands
+check the outcome, retry once, and exit nonzero if the action still failed.
+Setting `HIDEKIT_DEBUG=1` prints timing and Finder Automation errors to stderr.
 
 In standalone mode, for Macs without Karabiner-Elements, `./install.sh
 --standalone` loads a LoginAgent that starts HideKit at login as an invisible
@@ -132,6 +134,15 @@ subcommand, which registers a Carbon global hotkey for Option+Q and calls
 `hide-all`. It still provides only Option+Q; Command+H is macOS's own per-app
 shortcut and needs a remapper like Karabiner to replace. Karabiner mode is
 recommended because no HideKit process stays running.
+
+## Footprint
+
+- Installed app: about 136 KB on disk for `HideKit.app`, including the signed
+  native Swift binary.
+- Source: one Swift file for the app plus a few small shell and Python scripts;
+  the tracked repo is under 100 KB excluding git history.
+- Karabiner changes: two rules, about 1 KB of JSON added to `karabiner.json`.
+- Background activity: none in Karabiner mode; no idle CPU or memory use.
 
 ## Verify
 
