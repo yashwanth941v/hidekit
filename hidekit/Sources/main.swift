@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 private let finderBundleID = "com.apple.finder"
-private let hideKitVersion = "2.1.5"
+private let hideKitVersion = "2.1.6"
 private let debugEnabled = ProcessInfo.processInfo.environment["HIDEKIT_DEBUG"] == "1"
 
 private func debugLog(_ message: @autoclosure () -> String) {
@@ -317,7 +317,7 @@ private func runDaemon() -> Never {
     HideActions.prepare()
 
     let hotKey = HotKey { _ = HideActions.hideAll() }
-    hotKey.register(keyCode: kVK_ANSI_Z, modifiers: optionKey)
+    hotKey.register(keyCode: kVK_ANSI_Q, modifiers: optionKey)
 
     withExtendedLifetime(hotKey) {
         app.run()
@@ -332,12 +332,12 @@ private func printUsage() {
     Usage:
       HideKit hide-front              Hide the frontmost app, even the last visible app
       HideKit hide-all                Close Finder windows, bring Finder forward, hide other apps
-      HideKit daemon                  Run as an invisible Option+Z listener (no Dock or menu bar icon)
+      HideKit daemon                  Run as an invisible Option+Q listener (no Dock or menu bar icon)
       HideKit --version               Print version
       HideKit --help                  Print this help
 
     Karabiner-Elements invokes hide-front and hide-all as short-lived one-shot
-    commands. The daemon mode is only for users who want Option+Z without Karabiner.
+    commands. The daemon mode is only for users who want Option+Q without Karabiner.
     """)
 }
 

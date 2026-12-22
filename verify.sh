@@ -47,7 +47,7 @@ fi
 
 CONFIG="$HOME/.config/karabiner/karabiner.json"
 cmd_h=no
-option_z=no
+option_q=no
 managed=0
 if [[ -f "$CONFIG" ]]; then
     result="$(python3 - "$CONFIG" "$BIN" <<'PY'
@@ -66,8 +66,10 @@ if not isinstance(profiles, list) or not profiles:
 
 description_map = {
     "Command + H: hide the frontmost app, including the last visible app": "hide-front",
-    "Option + Z: close Finder windows and hide all other apps": "hide-all",
+    "Option + Q: close Finder windows and hide all other apps": "hide-all",
 }
+legacy_option_z = "Option + Z: close Finder windows and hide all other apps"
+legacy_found = False
 managed = []
 missing = []
 any_present = False
@@ -82,6 +84,9 @@ for index, profile in enumerate(profiles, start=1):
     found = {value: False for value in description_map.values()}
     for rule in rules:
         if not isinstance(rule, dict):
+            continue
+        if rule.get("description") == legacy_option_z:
+            legacy_found = True
             continue
         expected_arg = description_map.get(rule.get("description"))
         if expected_arg is None:
@@ -122,6 +127,12 @@ for index, profile in enumerate(profiles, start=1):
         missing_names = [key for key, value in found.items() if not value]
         missing.append(f"{name} (missing {', '.join(missing_names)})")
 
+if legacy_found:
+    raise SystemExit(
+        "HideKit rules are outdated (old Option+Z rule found); "
+        "re-run ./install.sh --karabiner"
+    )
+
 if any_present and missing:
     raise SystemExit(
         "HideKit rules are missing or outdated in profile(s): "
@@ -142,11 +153,11 @@ PY
         while IFS='=' read -r key value; do
             case "$key" in
                 hide-front) cmd_h="$value" ;;
-                hide-all) option_z="$value" ;;
+                hide-all) option_q="$value" ;;
                 managed) managed="$value" ;;
             esac
         done <<< "$result"
-        if [[ "$cmd_h" == yes && "$option_z" == yes ]]; then
+        if [[ "$cmd_h" == yes && "$option_q" == yes ]]; then
             if python3 - "$CONFIG" "$BIN" <<'PY'
 import json
 import shlex
@@ -197,7 +208,7 @@ for index, profile in enumerate(profiles, start=1):
 PY
             then
                 mode=karabiner
-                ok "Karabiner rules point at HideKit in all $managed profile(s) (Command+H, Option+Z)"
+                ok "Karabiner rules point at HideKit in all $managed profile(s) (Command+H, Option+Q)"
                 ok "Command+H runs HideKit hide-front directly and skips launcher/accessory apps"
                 if [[ -d "/Applications/Karabiner-Elements.app" ]]; then
                     ok "Karabiner-Elements installed"
@@ -213,7 +224,7 @@ PY
                 mode=broken
                 bad "Command+H rule is not a direct HideKit hide-front command with launcher exclusions"
             fi
-        elif [[ "$cmd_h" == no && "$option_z" == no ]]; then
+        elif [[ "$cmd_h" == no && "$option_q" == no ]]; then
             mode=standalone
             ok "No HideKit Karabiner rules (standalone mode)"
         else
@@ -262,7 +273,7 @@ if [[ "${mode:-}" == karabiner ]]; then
         ok "no HideKit LoginAgent (Karabiner mode uses no background process)"
     fi
     if launchctl print "gui/$(id -u)/com.yashwanth.hidekit" >/dev/null 2>&1; then
-        bad "HideKit standalone agent is loaded in Karabiner mode (would double-fire Option+Z)"
+        bad "HideKit standalone agent is loaded in Karabiner mode (would double-fire Option+Q)"
     else
         ok "HideKit standalone agent not loaded"
     fi
@@ -294,7 +305,7 @@ print "Manual permission checks (macOS does not expose these to scripts):"
 if [[ "$mode" == "karabiner" ]]; then
     print "  - Karabiner-Elements needs Input Monitoring and its driver approved."
 fi
-print "  - Option+Z needs Finder Automation approved for HideKit."
+print "  - Option+Q needs Finder Automation approved for HideKit."
 
 if [[ "$fail" -ne 0 ]]; then
     print -u2 ""

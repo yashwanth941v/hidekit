@@ -1,9 +1,9 @@
 #!/bin/zsh
 # Installs HideKit, one native macOS tool with:
 #   Command+H -> HideKit hide-front  (Karabiner-Elements, one-shot)
-#   Option+Z  -> HideKit hide-all    (Karabiner-Elements, one-shot)
+#   Option+Q  -> HideKit hide-all    (Karabiner-Elements, one-shot)
 # For Macs without Karabiner, --standalone runs HideKit as an invisible
-# LoginAgent that listens for Option+Z (no Dock icon, no menu bar icon).
+# LoginAgent that listens for Option+Q (no Dock icon, no menu bar icon).
 set -euo pipefail
 cd "${0:A:h}"
 
@@ -13,7 +13,7 @@ usage() {
     print "  --karabiner   Install HideKit.app and wire both shortcuts through Karabiner."
     print "                No HideKit process stays running. This is the default when"
     print "                Karabiner-Elements (or its config) is present."
-    print "  --standalone  Install HideKit.app as an invisible Option+Z LoginAgent."
+    print "  --standalone  Install HideKit.app as an invisible Option+Q LoginAgent."
     print "                No Karabiner rules are installed. This is the default when"
     print "                Karabiner-Elements is absent."
     print "  --app-only    Install HideKit.app only, without editing Karabiner rules"
@@ -123,7 +123,7 @@ export HIDEKIT_BIN
 
 case "$MODE" in
     karabiner)
-        print "==> Adding Command+H and Option+Z rules to Karabiner-Elements"
+        print "==> Adding Command+H and Option+Q rules to Karabiner-Elements"
         python3 karabiner/manage_rules.py install
         if [[ ! -d "/Applications/Karabiner-Elements.app" ]]; then
             print -u2 "warning: Karabiner-Elements is not installed in /Applications."
@@ -134,7 +134,7 @@ case "$MODE" in
     standalone)
         print "==> Removing HideKit rules from Karabiner config (standalone mode)"
         python3 karabiner/manage_rules.py uninstall
-        print "==> Installing Option+Z LoginAgent $NEW_PLIST"
+        print "==> Installing Option+Q LoginAgent $NEW_PLIST"
         mkdir -p "$HOME/Library/LaunchAgents"
         python3 - "$APP_PATH" "hidekit/com.yashwanth.hidekit.plist" "$NEW_PLIST" <<'PY'
 import sys
@@ -178,19 +178,19 @@ case "$MODE" in
         print ""
         print "Next steps:"
         print "  1. Open Karabiner-Elements once and approve its permissions if you have not already."
-        print "  2. With a Finder window open, press Option+Z. When macOS asks whether HideKit"
+        print "  2. With a Finder window open, press Option+Q. When macOS asks whether HideKit"
         print "     may control Finder, click OK."
-        print "  3. Command+H hides the frontmost app. Option+Z closes Finder windows and hides"
+        print "  3. Command+H hides the frontmost app. Option+Q closes Finder windows and hides"
         print "     all other apps."
         print "  4. In Finder, Command+H hides Finder when another app is visible; when"
         print "     Finder is the last visible app it closes all Finder windows (Finder"
         print "     stays visible as the desktop)."
         ;;
     standalone)
-        print "Mode: standalone (Option+Z via an invisible LoginAgent; no Dock or menu bar icon)"
+        print "Mode: standalone (Option+Q via an invisible LoginAgent; no Dock or menu bar icon)"
         print ""
         print "Next steps:"
-        print "  1. With a Finder window open, press Option+Z. When macOS asks whether HideKit"
+        print "  1. With a Finder window open, press Option+Q. When macOS asks whether HideKit"
         print "     may control Finder, click OK."
         print "  2. Command+H needs Karabiner-Elements. Install it, then re-run:"
         print "       ./install.sh --karabiner"

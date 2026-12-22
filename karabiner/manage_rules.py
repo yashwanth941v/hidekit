@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add or remove HideKit's Karabiner-Elements rules (Command+H and Option+Z).
+"""Add or remove HideKit's Karabiner-Elements rules (Command+H and Option+Q).
 
 The edit is idempotent: re-running install replaces the existing HideKit rules
 instead of adding duplicates, and every other rule is left untouched.
@@ -28,8 +28,15 @@ from typing import Any
 CMD_H_DESCRIPTION = (
     "Command + H: hide the frontmost app, including the last visible app"
 )
-OPTION_Z_DESCRIPTION = "Option + Z: close Finder windows and hide all other apps"
-RULE_DESCRIPTIONS = (CMD_H_DESCRIPTION, OPTION_Z_DESCRIPTION)
+OPTION_Q_DESCRIPTION = "Option + Q: close Finder windows and hide all other apps"
+# Older installs used Option+Z; keep recognizing that rule so installs replace
+# it and uninstalls remove it cleanly.
+LEGACY_OPTION_Z_DESCRIPTION = "Option + Z: close Finder windows and hide all other apps"
+RULE_DESCRIPTIONS = (
+    CMD_H_DESCRIPTION,
+    OPTION_Q_DESCRIPTION,
+    LEGACY_OPTION_Z_DESCRIPTION,
+)
 
 # Common frontmost apps that are not regular apps (launchers and system/menu
 # bar UI). Command+H is passed through to them instead of being swallowed.
@@ -129,17 +136,17 @@ def app_bundle(binary: Path) -> Path:
     )
 
 
-def make_option_z_rule(binary: Path) -> dict[str, Any]:
+def make_option_q_rule(binary: Path) -> dict[str, Any]:
     # Launch through LaunchServices so macOS attributes Finder Automation to
     # HideKit itself instead of karabiner_console_user_server.
     app = app_bundle(binary)
     command = f"/usr/bin/open -g -n -a {shlex.quote(str(app))} --args hide-all"
     return {
-        "description": OPTION_Z_DESCRIPTION,
+        "description": OPTION_Q_DESCRIPTION,
         "manipulators": [
             {
                 "from": {
-                    "key_code": "z",
+                    "key_code": "q",
                     "modifiers": {
                         "mandatory": ["option"],
                         "optional": ["caps_lock"],
@@ -252,19 +259,19 @@ def install(path: Path) -> None:
             complex_modifications["rules"] = rules
 
         rules[:] = [rule for rule in rules if not is_our_rule(rule)]
-        rules.insert(0, make_option_z_rule(binary))
+        rules.insert(0, make_option_q_rule(binary))
         rules.insert(0, make_cmd_h_rule(binary))
         managed += 1
 
     backup = save_config(path, data)
     if backup is not None:
         print(f"Backed up Karabiner config to {backup}")
-    print(f"Installed HideKit Command+H and Option+Z rules in {managed} profile(s) in {path}")
+    print(f"Installed HideKit Command+H and Option+Q rules in {managed} profile(s) in {path}")
     print(
         f"Command+H runs: {binary} hide-front "
         "(for Finder: hides Finder if another app is visible, otherwise closes all Finder windows)"
     )
-    print(f"Option+Z runs: /usr/bin/open -g -n -a {app_bundle(binary)} --args hide-all")
+    print(f"Option+Q runs: /usr/bin/open -g -n -a {app_bundle(binary)} --args hide-all")
 
 
 def uninstall(path: Path) -> None:

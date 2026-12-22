@@ -5,7 +5,7 @@ open. With nothing else to switch to, the shortcut often does nothing, or a
 Finder window comes up instead.
 
 HideKit handles that last-app case: Command+H hides the app even when it is
-the only one open. It also adds Option+Z, which closes Finder windows, brings
+the only one open. It also adds Option+Q, which closes Finder windows, brings
 Finder forward, and hides every other app.
 
 HideKit has no Dock icon, no menu bar icon, and no window. In the
@@ -15,7 +15,7 @@ not using CPU or memory the rest of the time.
 
 Command+H requires
 [Karabiner-Elements](https://karabiner-elements.pqrs.org), and the recommended
-Option+Z setup uses it too. Without it, HideKit can still handle Option+Z by
+Option+Q setup uses it too. Without it, HideKit can still handle Option+Q by
 itself (see [How it works](#how-it-works)).
 
 ## Shortcuts
@@ -23,7 +23,7 @@ itself (see [How it works](#how-it-works)).
 | Key | What it does |
 | --- | --- |
 | **Command+H** | Hides the app you are in, even if it is the only one open. |
-| **Option+Z** | Closes Finder windows, brings Finder forward, and hides every other app. |
+| **Option+Q** | Closes Finder windows, brings Finder forward, and hides every other app. |
 
 ## Requirements
 
@@ -41,7 +41,7 @@ Copy this prompt and paste it into your AI agent:
 ```text
 Install and set up HideKit on this Mac from https://github.com/yashwanth941v/hidekit.
 
-Clone the repo and follow AGENTS.md. Install any missing requirements (Xcode Command Line Tools and Karabiner-Elements), run ./install.sh --karabiner and ./verify.sh, and fix any failures. Then tell me which macOS permission prompts I need to approve and walk me through testing Command+H and Option+Z. Do everything that can be automated; only stop and ask me when macOS needs my click or password.
+Clone the repo and follow AGENTS.md. Install any missing requirements (Xcode Command Line Tools and Karabiner-Elements), run ./install.sh --karabiner and ./verify.sh, and fix any failures. Then tell me which macOS permission prompts I need to approve and walk me through testing Command+H and Option+Q. Do everything that can be automated; only stop and ask me when macOS needs my click or password.
 ```
 
 ### Manually
@@ -58,8 +58,8 @@ mode automatically unless you pass one:
 
 | Flag | Mode | What it does |
 | --- | --- | --- |
-| `--karabiner` | Recommended / default when Karabiner is present | Installs `HideKit.app`, adds Command+H and Option+Z rules to every profile in `~/.config/karabiner/karabiner.json`, removes any standalone LoginAgent. No HideKit process runs in the background. |
-| `--standalone` | Default when Karabiner is absent | Installs `HideKit.app`, removes HideKit's Karabiner rules, and loads `~/Library/LaunchAgents/com.yashwanth.hidekit.plist` as an invisible Option+Z listener. |
+| `--karabiner` | Recommended / default when Karabiner is present | Installs `HideKit.app`, adds Command+H and Option+Q rules to every profile in `~/.config/karabiner/karabiner.json`, removes any standalone LoginAgent. No HideKit process runs in the background. |
+| `--standalone` | Default when Karabiner is absent | Installs `HideKit.app`, removes HideKit's Karabiner rules, and loads `~/Library/LaunchAgents/com.yashwanth.hidekit.plist` as an invisible Option+Q listener. |
 | `--app-only` | Standalone app install | Installs `HideKit.app` and removes legacy HideAll leftovers, without editing Karabiner rules or installing a LoginAgent. |
 | no flag | Auto | `--karabiner` if Karabiner-Elements or `karabiner.json` exists, otherwise `--standalone`. |
 
@@ -80,12 +80,12 @@ when prompted.
 
 1. If you are using Karabiner mode, open Karabiner-Elements and approve its
    Input Monitoring and driver prompts if you have not used it before.
-2. With a Finder window open, press **Option+Z**. macOS asks whether
+2. With a Finder window open, press **Option+Q**. macOS asks whether
    **HideKit** may control **Finder**; click **OK**. If no prompt appears but
    Finder windows do not close, enable Finder under System Settings > Privacy &
    Security > Automation for HideKit.
 3. Press **Command+H** to test. If Finder windows appear when you hide the last
-   app, press **Command+H** again in Finder (or press **Option+Z**) to close
+   app, press **Command+H** again in Finder (or press **Option+Q**) to close
    them.
 
 ## How it works
@@ -94,7 +94,7 @@ when prompted.
 `HideKit.app/Contents/MacOS/HideKit`. In the Karabiner-Elements setup no
 HideKit process stays running. Karabiner runs the helper directly for
 Command+H (`/Applications/HideKit.app/Contents/MacOS/HideKit hide-front`) and
-starts it through LaunchServices for Option+Z (`/usr/bin/open -g -n -a
+starts it through LaunchServices for Option+Q (`/usr/bin/open -g -n -a
 /Applications/HideKit.app --args hide-all`), with key repeat disabled so
 holding a shortcut does not spawn helpers repeatedly. The LaunchServices step
 is there so macOS attributes HideKit's Finder Automation permission to HideKit
@@ -115,7 +115,7 @@ apps such as launchers and menu bar utilities (Raycast, Alfred, and similar)
 are skipped, and the Karabiner rule excludes common launcher bundle IDs so
 their own Command+H reaches them. Hiding the last app reveals Finder, so any
 Finder windows that were open become visible at that point; pressing Command+H
-again in Finder or Option+Z closes them.
+again in Finder or Option+Q closes them.
 
 `hide-all` unhides Finder if needed, activates it, and waits until it is
 frontmost, because macOS can silently drop Finder window closes or app hides
@@ -128,8 +128,8 @@ timing and Finder Automation errors to stderr.
 In standalone mode, for Macs without Karabiner-Elements, `./install.sh
 --standalone` loads a LoginAgent that starts HideKit at login as an invisible
 accessory app (`LSUIElement`, no Dock or menu bar icon) and runs its `daemon`
-subcommand, which registers a Carbon global hotkey for Option+Z and calls
-`hide-all`. It still provides only Option+Z; Command+H is macOS's own per-app
+subcommand, which registers a Carbon global hotkey for Option+Q and calls
+`hide-all`. It still provides only Option+Q; Command+H is macOS's own per-app
 shortcut and needs a remapper like Karabiner to replace. Karabiner mode is
 recommended because no HideKit process stays running.
 
@@ -166,7 +166,7 @@ and grant the permissions above.
 
 - Change the shortcuts by editing the rules in
   `~/.config/karabiner/karabiner.json` (or in Karabiner-Elements).
-- Change the standalone Option+Z hotkey by editing `kVK_ANSI_Z` / `optionKey` in
+- Change the standalone Option+Q hotkey by editing `kVK_ANSI_Q` / `optionKey` in
   `hidekit/Sources/main.swift` and rebuilding with `./install.sh --standalone`.
 - The bundle identifier and LaunchAgent label use `com.yashwanth.hidekit`.
 
